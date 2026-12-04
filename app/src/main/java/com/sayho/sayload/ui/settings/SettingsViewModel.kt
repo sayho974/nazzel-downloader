@@ -72,6 +72,15 @@ class SettingsViewModel @Inject constructor(
     fun setVideoContainer(value: String) = viewModelScope.launch { repository.setVideoContainer(value) }
     fun setInstagramNaming(value: String) = viewModelScope.launch { repository.setInstagramNaming(value) }
 
+    fun setShowSearch(value: Boolean) = viewModelScope.launch { repository.setShowSearch(value) }
+    fun setShowPlatforms(value: Boolean) = viewModelScope.launch { repository.setShowPlatforms(value) }
+    fun setShowTrending(value: Boolean) = viewModelScope.launch { repository.setShowTrending(value) }
+    fun setShowRecent(value: Boolean) = viewModelScope.launch { repository.setShowRecent(value) }
+    fun resetAll() = viewModelScope.launch {
+        repository.resetAll()
+        _message.value = "تمت استعادة الإعدادات الافتراضية"
+    }
+
     fun setAppLock(value: Boolean) = viewModelScope.launch {
         repository.setAppLock(value)
         if (!value) repository.setPinHash("")

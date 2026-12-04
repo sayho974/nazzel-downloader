@@ -37,6 +37,7 @@ import com.sayho.sayload.data.Settings
 import com.sayho.sayload.data.SettingsRepository
 import com.sayho.sayload.ui.browser.BrowserScreen
 import com.sayho.sayload.ui.downloads.DownloadsScreen
+import com.sayho.sayload.ui.about.AboutScreen
 import com.sayho.sayload.ui.home.HomeScreen
 import com.sayho.sayload.ui.library.LibraryScreen
 import com.sayho.sayload.ui.music.MusicScreen
@@ -125,7 +126,13 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
             composable("downloads") { DownloadsScreen() }
             composable("library") { LibraryScreen(onOpenMusic = { navController.navigate("music") }) }
             composable("music") { MusicScreen() }
-            composable("settings") { SettingsScreen(settings = settings) }
+            composable("settings") {
+                SettingsScreen(
+                    settings = settings,
+                    onOpenAbout = { navController.navigate("about") }
+                )
+            }
+            composable("about") { AboutScreen() }
             composable(
                 route = "playlist?url={url}",
                 arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })

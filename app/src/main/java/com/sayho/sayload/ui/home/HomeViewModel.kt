@@ -54,6 +54,7 @@ class HomeViewModel @Inject constructor(
     private val queue: DownloadQueue,
     private val historyDao: HistoryDao,
     private val downloadDao: DownloadDao,
+    settingsRepository: com.sayho.sayload.data.SettingsRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -65,6 +66,9 @@ class HomeViewModel @Inject constructor(
 
     val searches = historyDao.observeSearch()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val settings: StateFlow<com.sayho.sayload.data.Settings> = settingsRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.sayho.sayload.data.Settings())
 
     val bookmarks: StateFlow<List<BookmarkEntity>> = historyDao.observeBookmarks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())

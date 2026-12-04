@@ -39,6 +39,7 @@ import com.sayho.sayload.data.ThemeMode
 @Composable
 fun SettingsScreen(
     settings: Settings,
+    onOpenAbout: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val engineVersion by viewModel.engineVersion.collectAsStateWithLifecycle()
@@ -46,6 +47,7 @@ fun SettingsScreen(
     val working by viewModel.working.collectAsStateWithLifecycle()
     var showPin by remember { mutableStateOf(false) }
     var pinValue by remember { mutableStateOf("") }
+    var showReset by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -67,6 +69,12 @@ fun SettingsScreen(
             options = listOf(ThemeMode.SYSTEM to "النظام", ThemeMode.DARK to "داكن", ThemeMode.LIGHT to "فاتح"),
             selected = settings.theme
         ) { viewModel.setTheme(it) }
+
+        GroupTitle("أقسام الشاشة الرئيسية")
+        SwitchRow("إظهار مربع البحث", settings.showSearch, viewModel::setShowSearch)
+        SwitchRow("إظهار المنصات المدعومة", settings.showPlatforms, viewModel::setShowPlatforms)
+        SwitchRow("إظهار الرائج الآن", settings.showTrending, viewModel::setShowTrending)
+        SwitchRow("إظهار آخر التحميلات", settings.showRecent, viewModel::setShowRecent)
 
         GroupTitle("الجودة والصيغة الافتراضية")
         ChipRow(
@@ -204,12 +212,37 @@ fun SettingsScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         ) { Text("استثناء التطبيق من توفير البطارية") }
 
+        OutlinedButton(
+            onClick = onOpenAbout,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        ) { Text("حول التطبيق والمساعدة") }
+
+        OutlinedButton(
+            onClick = { showReset = true },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        ) { Text("استعادة الإعدادات الافتراضية") }
+
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text(
-            "نزّل — الإصدار 1.0.0\nتطوير sayho974",
+            "SayLoad — الإصدار 1.0.0\nتطوير sayho974",
             modifier = Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    if (showReset) {
+        AlertDialog(
+            onDismissRequest = { showReset = false },
+            title = { Text("استعادة الإعدادات الافتراضية") },
+            text = { Text("سيتم إرجاع كل الإعدادات إلى حالتها الأصلية، بما فيها قفل المكتبة ورمز PIN. الملفات المحمّلة لن تُحذف.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.resetAll()
+                    showReset = false
+                }) { Text("استعادة") }
+            },
+            dismissButton = { TextButton(onClick = { showReset = false }) { Text("إلغاء") } }
         )
     }
 

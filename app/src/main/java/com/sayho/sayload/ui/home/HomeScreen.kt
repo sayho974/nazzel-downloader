@@ -88,6 +88,7 @@ fun HomeScreen(
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val searches by viewModel.searches.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     var clipboardUrl by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiContext = androidx.compose.ui.platform.LocalContext.current
@@ -198,6 +199,7 @@ fun HomeScreen(
                 }
             }
 
+            if (settings.showSearch) {
             item {
                 Row(
                     modifier = Modifier
@@ -316,7 +318,9 @@ fun HomeScreen(
                     )
                 }
             }
+            }
 
+            if (settings.showPlatforms) {
             item { SectionTitle("المنصات المدعومة") }
             item {
                 LazyVerticalGrid(
@@ -362,7 +366,9 @@ fun HomeScreen(
                     }
                 }
             }
+            }
 
+            if (settings.showTrending) {
             if (state.loadingTrending) {
                 item {
                     Row(
@@ -406,7 +412,9 @@ fun HomeScreen(
                     }
                 }
             }
+            }
 
+            if (settings.showRecent) {
             item { SectionTitle("آخر التحميلات") }
             if (recent.isEmpty()) {
                 item { EmptyState("لا توجد تحميلات بعد", "الصق رابطاً في الأعلى أو شارك رابطاً من أي تطبيق") }
@@ -419,6 +427,7 @@ fun HomeScreen(
                         thumbnail = item.thumbnail
                     )
                 }
+            }
             }
             item { Spacer(Modifier.height(24.dp)) }
         }

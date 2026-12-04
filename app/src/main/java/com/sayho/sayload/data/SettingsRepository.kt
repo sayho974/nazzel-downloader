@@ -36,7 +36,11 @@ data class Settings(
     val subtitleLang: String = "ar",
     val pinHash: String = "",
     val videoContainer: String = "mp4",
-    val instagramNaming: String = "MEDIA_ID"
+    val instagramNaming: String = "MEDIA_ID",
+    val showTrending: Boolean = true,
+    val showPlatforms: Boolean = true,
+    val showRecent: Boolean = true,
+    val showSearch: Boolean = true
 )
 
 @Singleton
@@ -67,6 +71,10 @@ class SettingsRepository @Inject constructor(
         val pinHash = stringPreferencesKey("pin_hash")
         val videoContainer = stringPreferencesKey("video_container")
         val instagramNaming = stringPreferencesKey("instagram_naming")
+        val showTrending = booleanPreferencesKey("show_trending")
+        val showPlatforms = booleanPreferencesKey("show_platforms")
+        val showRecent = booleanPreferencesKey("show_recent")
+        val showSearch = booleanPreferencesKey("show_search")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -93,7 +101,11 @@ class SettingsRepository @Inject constructor(
             subtitleLang = p[Keys.subtitleLang] ?: "ar",
             pinHash = p[Keys.pinHash] ?: "",
             videoContainer = p[Keys.videoContainer] ?: "mp4",
-            instagramNaming = p[Keys.instagramNaming] ?: "MEDIA_ID"
+            instagramNaming = p[Keys.instagramNaming] ?: "MEDIA_ID",
+            showTrending = p[Keys.showTrending] ?: true,
+            showPlatforms = p[Keys.showPlatforms] ?: true,
+            showRecent = p[Keys.showRecent] ?: true,
+            showSearch = p[Keys.showSearch] ?: true
         )
     }
 
@@ -120,4 +132,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setPinHash(v: String) = store.edit { it[Keys.pinHash] = v }
     suspend fun setVideoContainer(v: String) = store.edit { it[Keys.videoContainer] = v }
     suspend fun setInstagramNaming(v: String) = store.edit { it[Keys.instagramNaming] = v }
+    suspend fun setShowTrending(v: Boolean) = store.edit { it[Keys.showTrending] = v }
+    suspend fun setShowPlatforms(v: Boolean) = store.edit { it[Keys.showPlatforms] = v }
+    suspend fun setShowRecent(v: Boolean) = store.edit { it[Keys.showRecent] = v }
+    suspend fun setShowSearch(v: Boolean) = store.edit { it[Keys.showSearch] = v }
+
+    /** Restores every preference to its default value. */
+    suspend fun resetAll() = store.edit { it.clear() }
 }
