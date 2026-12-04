@@ -33,7 +33,8 @@ data class Settings(
     val bigFileWarnMb: Int = 100,
     val saveFolder: String = "Movies/Nazzel",
     val downloadSubtitles: Boolean = false,
-    val subtitleLang: String = "ar"
+    val subtitleLang: String = "ar",
+    val pinHash: String = ""
 )
 
 @Singleton
@@ -61,6 +62,7 @@ class SettingsRepository @Inject constructor(
         val saveFolder = stringPreferencesKey("save_folder")
         val downloadSubs = booleanPreferencesKey("download_subs")
         val subtitleLang = stringPreferencesKey("subtitle_lang")
+        val pinHash = stringPreferencesKey("pin_hash")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -84,7 +86,8 @@ class SettingsRepository @Inject constructor(
             bigFileWarnMb = p[Keys.bigFileWarn] ?: 100,
             saveFolder = p[Keys.saveFolder] ?: "Movies/Nazzel",
             downloadSubtitles = p[Keys.downloadSubs] ?: false,
-            subtitleLang = p[Keys.subtitleLang] ?: "ar"
+            subtitleLang = p[Keys.subtitleLang] ?: "ar",
+            pinHash = p[Keys.pinHash] ?: ""
         )
     }
 
@@ -108,4 +111,5 @@ class SettingsRepository @Inject constructor(
     suspend fun setSaveFolder(f: String) = store.edit { it[Keys.saveFolder] = f }
     suspend fun setDownloadSubtitles(v: Boolean) = store.edit { it[Keys.downloadSubs] = v }
     suspend fun setSubtitleLang(v: String) = store.edit { it[Keys.subtitleLang] = v }
+    suspend fun setPinHash(v: String) = store.edit { it[Keys.pinHash] = v }
 }

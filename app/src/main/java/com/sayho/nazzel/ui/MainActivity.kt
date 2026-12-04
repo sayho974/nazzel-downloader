@@ -1,9 +1,12 @@
 package com.sayho.nazzel.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -20,37 +23,57 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.sayho.nazzel.data.Settings
 import com.sayho.nazzel.data.SettingsRepository
 import com.sayho.nazzel.ui.browser.BrowserScreen
 import com.sayho.nazzel.ui.downloads.DownloadsScreen
 import com.sayho.nazzel.ui.home.HomeScreen
 import com.sayho.nazzel.ui.library.LibraryScreen
+import com.sayho.nazzel.ui.playlist.PlaylistScreen
 import com.sayho.nazzel.ui.settings.SettingsScreen
 import com.sayho.nazzel.ui.theme.NazzelTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        askForNotificationPermission()
+        val startTab = if (intent?.getBooleanExtra("open_downloads", false) == true) "downloads" else "home"
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = Settings())
             NazzelTheme(settings.theme) {
-                NazzelRoot(settings)
+                NazzelRoot(settings, startTab)
             }
+        }
+    }
+
+    private fun askForNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }
@@ -66,7 +89,7 @@ private val tabs = listOf(
 )
 
 @Composable
-private fun NazzelRoot(settings: Settings) {
+private fun NazzelRoot(settings: Settings, startTab: String) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -93,7 +116,7 @@ private fun NazzelRoot(settings: Settings) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = "home",
+            startDestination = startTab,
             modifier = Modifier.padding(padding)
         ) {
             composable("home") { HomeScreen(navController = navController) }
@@ -101,6 +124,10 @@ private fun NazzelRoot(settings: Settings) {
             composable("downloads") { DownloadsScreen() }
             composable("library") { LibraryScreen() }
             composable("settings") { SettingsScreen(settings = settings) }
+            composable(
+                route = "playlist?url={url}",
+                arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })
+            ) { PlaylistScreen() }
         }
     }
 }
