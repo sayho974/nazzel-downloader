@@ -64,7 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.4"
+          TAG="v1.0.5"
           for attempt in 1 2 3 4 5; do
             echo "publish attempt $attempt"
             if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -72,8 +72,8 @@ jobs:
               sleep 3
             fi
             if gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
-              --title "SayLoad v1.0.4 (build 5)" \
-              --notes "SayLoad v1.0.4 (build 5). Consistent download sizes and format choice (h264 first). Signed with the same permanent key. Commit: $GITHUB_SHA" \
+              --title "SayLoad v1.0.5 (build 6)" \
+              --notes "SayLoad v1.0.5 (build 6). Silent engine auto-update, faster download start, consistent sizes. Signed with the same permanent key. Commit: $GITHUB_SHA" \
               --target "$GITHUB_SHA" --latest=false; then
               echo "published"
               exit 0
