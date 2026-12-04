@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: sayload-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,7 +58,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Nazzel-apk
+          name: SayLoad-apk
           path: out/*.apk
 
       - name: Publish to Releases
@@ -63,8 +67,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="latest"
-          gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
-          gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
-            --title "SayLoad — أحدث إصدار" \
-            --notes "APK موقّع، مبني تلقائياً من الفرع main. Commit: $GITHUB_SHA" \
-            --target "$GITHUB_SHA"
+          for attempt in 1 2 3 4 5; do
+            echo "publish attempt $attempt"
+            gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+            sleep 3
+            if gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
+              --title "SayLoad — أحدث إصدار" \
+              --notes "APK موقّع، مبني تلقائياً من الفرع main. Commit: $GITHUB_SHA" \
+              --target "$GITHUB_SHA"; then
+              echo "published"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "publishing failed after retries" >&2
+          exit 1
