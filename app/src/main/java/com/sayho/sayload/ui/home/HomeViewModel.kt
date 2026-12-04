@@ -224,6 +224,7 @@ class HomeViewModel @Inject constructor(
             engine.search(query, _state.value.searchSort, _state.value.searchDuration)
                 .onSuccess { entries ->
                     _state.update { it.copy(searching = false, searchResults = entries) }
+                    entries.firstOrNull()?.let { first -> viewModelScope.launch { delay(1500); runCatching { engine.prefetch(first.url) } } }
                 }
                 .onFailure { t ->
                     _state.update { it.copy(searching = false, error = t.message ?: Tr.t("تعذّر البحث")) }
