@@ -83,3 +83,20 @@ data class BookmarkEntity(
     val title: String = "",
     val at: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "playlists")
+data class PlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "playlist_tracks")
+data class PlaylistTrackEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val playlistId: Long,
+    val uri: String,
+    val title: String,
+    val position: Int = 0,
+    val addedAt: Long = System.currentTimeMillis()
+)

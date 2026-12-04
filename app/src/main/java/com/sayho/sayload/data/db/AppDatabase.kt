@@ -9,15 +9,18 @@ import androidx.room.RoomDatabase
         LibraryItemEntity::class,
         SearchHistoryEntity::class,
         BrowseHistoryEntity::class,
-        BookmarkEntity::class
+        BookmarkEntity::class,
+        PlaylistEntity::class,
+        PlaylistTrackEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
     abstract fun libraryDao(): LibraryDao
     abstract fun historyDao(): HistoryDao
+    abstract fun playlistDao(): PlaylistDao
 
     companion object {
         const val NAME = "nazzel.db"

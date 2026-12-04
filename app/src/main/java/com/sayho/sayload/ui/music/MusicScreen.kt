@@ -34,6 +34,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -47,10 +57,17 @@ import com.sayho.sayload.data.FileNamer
 import com.sayho.sayload.ui.components.EmptyState
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val openPlaylist by viewModel.openPlaylist.collectAsStateWithLifecycle()
+    val openTracks by viewModel.openPlaylistTracks.collectAsStateWithLifecycle()
+    var showCreate by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var showPicker by remember { mutableStateOf(false) }
     var position by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(state.currentTitle, state.playing) {
@@ -149,6 +166,27 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
             }
         }
 
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            item {
+                AssistChip(
+                    onClick = { showCreate = true },
+                    label = { Text(Tr.t("قائمة جديدة")) },
+                    leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                )
+            }
+            items(playlists.size) { index ->
+                val playlist = playlists[index]
+                AssistChip(
+                    onClick = { viewModel.openPlaylist(playlist.id) },
+                    label = { Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                )
+            }
+        }
+
         if (tracks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
@@ -182,6 +220,121 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
                         }
                         IconButton(onClick = { viewModel.playFrom(tracks, index) }) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = Tr.t("تشغيل"))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreate) {
+        AlertDialog(
+            onDismissRequest = { showCreate = false },
+            title = { Text(Tr.t("قائمة جديدة")) },
+            text = {
+                OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it },
+                    singleLine = true,
+                    placeholder = { Text(Tr.t("اسم القائمة")) }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.createPlaylist(newName)
+                    newName = ""
+                    showCreate = false
+                }) { Text(Tr.t("حفظ")) }
+            },
+            dismissButton = { TextButton(onClick = { showCreate = false }) { Text(Tr.t("إلغاء")) } }
+        )
+    }
+
+    openPlaylist?.let { playlist ->
+        ModalBottomSheet(onDismissRequest = { viewModel.openPlaylist(null) }) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        playlist.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { viewModel.playPlaylist(playlist.id) }) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = Tr.t("تشغيل القائمة"))
+                    }
+                    IconButton(onClick = { showPicker = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = Tr.t("إضافة ملفات"))
+                    }
+                    IconButton(onClick = { viewModel.deletePlaylist(playlist.id) }) {
+                        Icon(Icons.Filled.Delete, contentDescription = Tr.t("حذف القائمة"))
+                    }
+                }
+                if (openTracks.isEmpty()) {
+                    Text(
+                        Tr.t("لا توجد عناصر في هذا القسم"),
+                        modifier = Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.height(380.dp)) {
+                        items(openTracks.size) { index ->
+                            val track = openTracks[index]
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    track.title,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = { viewModel.removeTrackFromPlaylist(track.id) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = Tr.t("حذف"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPicker && openPlaylist != null) {
+        ModalBottomSheet(onDismissRequest = { showPicker = false }) {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    Tr.t("إضافة ملفات"),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(16.dp)
+                )
+                LazyColumn(modifier = Modifier.height(380.dp)) {
+                    items(tracks.size) { index ->
+                        val track = tracks[index]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                track.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = {
+                                viewModel.addTrackToPlaylist(openPlaylist!!.id, track)
+                            }) { Icon(Icons.Filled.Add, contentDescription = Tr.t("إضافة")) }
                         }
                     }
                 }

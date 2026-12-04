@@ -118,3 +118,34 @@ interface HistoryDao {
     @Query("DELETE FROM bookmarks WHERE url = :url")
     suspend fun removeBookmark(url: String)
 }
+
+@Dao
+interface PlaylistDao {
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    fun observePlaylists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC, addedAt ASC")
+    fun observeTracks(playlistId: Long): Flow<List<PlaylistTrackEntity>>
+
+    @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position ASC, addedAt ASC")
+    suspend fun tracks(playlistId: Long): List<PlaylistTrackEntity>
+
+    @Insert
+    suspend fun insertPlaylist(item: PlaylistEntity): Long
+
+    @Query("UPDATE playlists SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    suspend fun deletePlaylist(id: Long)
+
+    @Query("DELETE FROM playlist_tracks WHERE playlistId = :id")
+    suspend fun deleteTracksOf(id: Long)
+
+    @Insert
+    suspend fun insertTrack(item: PlaylistTrackEntity): Long
+
+    @Query("DELETE FROM playlist_tracks WHERE id = :id")
+    suspend fun deleteTrack(id: Long)
+}

@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -38,15 +39,84 @@ data class MusicUiState(
     val sleepMinutesLeft: Int = 0
 )
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MusicViewModel @Inject constructor(
     libraryDao: LibraryDao,
+    private val playlistDao: com.sayho.sayload.data.db.PlaylistDao,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     val tracks: StateFlow<List<LibraryItemEntity>> = libraryDao.observeAll()
         .map { list -> list.filter { !it.isPrivate && (it.kind == "AUDIO" || it.mimeType.startsWith("audio")) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val playlists: StateFlow<List<com.sayho.sayload.data.db.PlaylistEntity>> =
+        playlistDao.observePlaylists()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val openPlaylistId = MutableStateFlow<Long?>(null)
+
+    val openPlaylist: StateFlow<com.sayho.sayload.data.db.PlaylistEntity?> =
+        kotlinx.coroutines.flow.combine(playlists, openPlaylistId) { all, id ->
+            all.firstOrNull { it.id == id }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val openPlaylistTracks: StateFlow<List<com.sayho.sayload.data.db.PlaylistTrackEntity>> =
+        openPlaylistId.flatMapLatest { id ->
+            if (id == null) kotlinx.coroutines.flow.flowOf(emptyList())
+            else playlistDao.observeTracks(id)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun openPlaylist(id: Long?) { openPlaylistId.value = id }
+
+    fun createPlaylist(name: String) = viewModelScope.launch {
+        if (name.isBlank()) return@launch
+        val id = playlistDao.insertPlaylist(com.sayho.sayload.data.db.PlaylistEntity(name = name.trim()))
+        openPlaylistId.value = id
+    }
+
+    fun deletePlaylist(id: Long) = viewModelScope.launch {
+        playlistDao.deleteTracksOf(id)
+        playlistDao.deletePlaylist(id)
+        if (openPlaylistId.value == id) openPlaylistId.value = null
+    }
+
+    fun addTrackToPlaylist(playlistId: Long, track: LibraryItemEntity) = viewModelScope.launch {
+        val existing = playlistDao.tracks(playlistId)
+        if (existing.none { it.uri == track.uri }) {
+            playlistDao.insertTrack(
+                com.sayho.sayload.data.db.PlaylistTrackEntity(
+                    playlistId = playlistId,
+                    uri = track.uri,
+                    title = track.title,
+                    position = existing.size
+                )
+            )
+        }
+    }
+
+    fun removeTrackFromPlaylist(trackId: Long) = viewModelScope.launch {
+        playlistDao.deleteTrack(trackId)
+    }
+
+    fun playPlaylist(playlistId: Long) = viewModelScope.launch {
+        val c = controller ?: return@launch
+        val tracks = playlistDao.tracks(playlistId)
+        if (tracks.isEmpty()) return@launch
+        val items = tracks.map { track ->
+            MediaItem.Builder()
+                .setUri(track.uri)
+                .setMediaId(track.uri)
+                .setMediaMetadata(
+                    androidx.media3.common.MediaMetadata.Builder().setTitle(track.title).build()
+                )
+                .build()
+        }
+        c.setMediaItems(items, 0, 0)
+        c.prepare()
+        c.play()
+    }
 
     private val _state = MutableStateFlow(MusicUiState())
     val state: StateFlow<MusicUiState> = _state.asStateFlow()
