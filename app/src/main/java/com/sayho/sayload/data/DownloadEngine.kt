@@ -106,20 +106,58 @@ class DownloadEngine @Inject constructor(
         }.onFailure { EngineLog.add("update", "manual FAILED " + EngineLog.stack(it)) }
     }
 
-    /** The bundled yt-dlp ages fast; refresh it in the background at most every 12 hours. */
+    private val updating = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @Synchronized
+    private fun updateBlocking(reason: String): Boolean {
+        updating.set(true)
+        return try {
+            ensureInitialized()
+            val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+            context.getSharedPreferences("sayload_engine", Context.MODE_PRIVATE)
+                .edit().putLong("last_update", System.currentTimeMillis()).apply()
+            EngineLog.add("update", "$reason status=$status version=${engineVersion()}")
+            true
+        } catch (t: Throwable) {
+            EngineLog.add("update", "$reason FAILED " + EngineLog.stack(t))
+            false
+        } finally {
+            updating.set(false)
+        }
+    }
+
+    /** Silent background refresh: at launch, and at most every 12 hours. */
     suspend fun refreshIfStale(force: Boolean = false) = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences("sayload_engine", Context.MODE_PRIVATE)
         val last = prefs.getLong("last_update", 0L)
         if (!force && System.currentTimeMillis() - last < 12L * 3600 * 1000) return@withContext
-        try {
-            ensureInitialized()
-            val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
-            prefs.edit().putLong("last_update", System.currentTimeMillis()).apply()
-            EngineLog.add("update", "auto status=$status version=${engineVersion()}")
-        } catch (t: Throwable) {
-            EngineLog.add("update", "auto FAILED " + EngineLog.stack(t))
+        updateBlocking("auto")
+    }
+
+    /** If a silent update is running, wait for it (bounded) so the first request uses the new engine. */
+    private fun waitForUpdate() {
+        var waited = 0
+        while (updating.get() && waited < 60_000) {
+            Thread.sleep(250); waited += 250
         }
     }
+
+    private fun looksOutdated(t: Throwable): Boolean {
+        val m = (t.message ?: "").lowercase()
+        return listOf(
+            "http error 403", "unable to extract", "nsig", "player", "signature", "http error 400",
+            "sign in to confirm", "unable to download", "requested format is not available", "unexpected"
+        ).any { m.contains(it) }
+    }
+
+    private fun retryAfterUpdate(): Boolean {
+        val prefs = context.getSharedPreferences("sayload_engine", Context.MODE_PRIVATE)
+        val last = prefs.getLong("last_update", 0L)
+        if (System.currentTimeMillis() - last < 20L * 60 * 1000) return false
+        return updateBlocking("auto-retry")
+    }
+
+    private fun infoFile(url: String) = File(context.cacheDir, "info/" + url.hashCode().toUInt().toString(16) + ".json")
 
     /** Text report shown on the diagnostics screen. */
     fun report(): String {
@@ -196,16 +234,26 @@ class DownloadEngine @Inject constructor(
     private suspend fun analyzeUncached(url: String): Result<MediaInfo> = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()
-            val request = YoutubeDLRequest(url)
-                .addOption("--dump-single-json")
-                .addOption("--no-warnings")
-                .addOption("--no-cache-dir")
-                .addOption("--flat-playlist")
-            cookieFileFor(url)?.let { request.addOption("--cookies", it.absolutePath) }
-            val response = YoutubeDL.getInstance().execute(request, null, null)
-            val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
-            parseMedia(url, JSONObject(json))
+            waitForUpdate()
+            fun run(): MediaInfo {
+                val request = YoutubeDLRequest(url)
+                    .addOption("--dump-single-json")
+                    .addOption("--no-warnings")
+                    .addOption("--no-cache-dir")
+                    .addOption("--flat-playlist")
+                cookieFileFor(url)?.let { request.addOption("--cookies", it.absolutePath) }
+                val response = YoutubeDL.getInstance().execute(request, null, null)
+                val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+                    ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
+                val media = parseMedia(url, JSONObject(json))
+                if (!media.isPlaylist) runCatching {
+                    val f = infoFile(url); f.parentFile?.mkdirs(); f.writeText(json)
+                }
+                return media
+            }
+            try { run() } catch (t: Throwable) {
+                if (looksOutdated(t) && retryAfterUpdate()) run() else throw t
+            }
         }.recoverCatching { throw IllegalStateException(arabicError(it))
         }
     }
@@ -502,7 +550,8 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     ): File {
         ensureInitialized()
         tempDir.mkdirs()
-        val request = YoutubeDLRequest(url)
+        fun build(useInfo: Boolean): YoutubeDLRequest {
+        val request = (if (useInfo) YoutubeDLRequest(listOf<String>()).addOption("--load-info-json", infoFile(url).absolutePath) else YoutubeDLRequest(url))
             .addOption("-f", selector)
             .addOption("-o", File(tempDir, outputName(url)).absolutePath)
             .addOption("--no-playlist")
@@ -542,8 +591,24 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
             if (mergeSubtitles) request.addOption("--embed-subs")
         }
 
-        val response = YoutubeDL.getInstance().execute(request, processId) { progress, eta, line ->
+        return request
+        }
+        waitForUpdate()
+        // reuse the extraction done while the format sheet was open: skips ~10-20s of start-up
+        val cached = infoFile(url).takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 25 * 60 * 1000 }
+        fun exec(req: YoutubeDLRequest) = YoutubeDL.getInstance().execute(req, processId) { progress, eta, line ->
             onProgress(ProgressUpdate(progress, eta, line ?: ""))
+        }
+        var response = if (cached != null) {
+            try { exec(build(true)) } catch (t: Throwable) {
+                EngineLog.add("download", "cached-info run failed, retrying with URL: " + (t.message ?: "").take(200))
+                null
+            }
+        } else null
+        if (response == null) {
+            response = try { exec(build(false)) } catch (t: Throwable) {
+                if (looksOutdated(t) && retryAfterUpdate()) exec(build(false)) else throw t
+            }
         }
         if (response.exitCode != 0 && response.out.isBlank()) {
             throw IllegalStateException(arabicError(RuntimeException(response.err)))
@@ -589,7 +654,7 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
             raw.contains("http error 429") || raw.contains("too many requests") ->
                 Tr.t("المنصة حدّت الطلبات مؤقتاً (429). جرّب بعد قليل أو قلّل التحميلات المتزامنة.")
             raw.contains("http error 403") ->
-                Tr.t("رفضت المنصة الطلب (403). حدّث محرك التحميل من الإعدادات ثم أعد المحاولة.") + tail
+                Tr.t("رفضت المنصة الطلب (403). سيتم تحديث المحرك تلقائياً، أعد المحاولة بعد قليل.") + tail
             raw.contains("ffmpeg") ->
                 Tr.t("أداة FFmpeg غير جاهزة.") + tail
             network.any { raw.contains(it) } ->
@@ -600,7 +665,7 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                 Tr.t("البث المباشر غير مدعوم للتحميل.")
             raw.contains("memory") -> Tr.t("الذاكرة غير كافية لمعالجة هذا الملف.")
             original.isNotBlank() -> Tr.t("فشل التحميل: ") + original.take(300)
-            else -> Tr.t("فشل غير معروف. جرّب تحديث محرك التحميل من الإعدادات.") + tail
+            else -> Tr.t("فشل غير معروف. سنحدّث المحرك تلقائياً، أعد المحاولة بعد قليل.") + tail
         }
     }
 
