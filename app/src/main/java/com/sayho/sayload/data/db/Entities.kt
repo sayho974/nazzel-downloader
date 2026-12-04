@@ -44,7 +44,8 @@ data class DownloadEntity(
     val wifiOnly: Boolean = false,
     val onlyWhileCharging: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val finishedAt: Long? = null
+    val finishedAt: Long? = null,
+    val headers: String? = null
 )
 
 @Entity(tableName = "library")

@@ -339,6 +339,7 @@ class DownloadEngine @Inject constructor(
         mergeSubtitles: Boolean,
         tempDir: File,
         processId: String,
+        headers: Map<String, String> = emptyMap(),
         onProgress: (ProgressUpdate) -> Unit
     ): File {
         ensureInitialized()
@@ -363,6 +364,11 @@ class DownloadEngine @Inject constructor(
         } else {
             request.addOption("--merge-output-format", videoContainer)
             if (videoContainer != "mp4") request.addOption("--remux-video", videoContainer)
+        }
+
+        // the page's own headers, needed by many CDNs for streamed media
+        headers.forEach { (key, value) ->
+            if (key.isNotBlank() && value.isNotBlank()) request.addOption("--add-header", "$key: $value")
         }
 
         // multi-connection download of DASH/HLS fragments where the server allows it

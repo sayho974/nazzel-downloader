@@ -169,6 +169,43 @@ class DownloadQueue @Inject constructor(
         return id
     }
 
+    /** Queues a stream that the in-app browser sniffed from the page itself. */
+    suspend fun enqueueSniffed(
+        url: String,
+        title: String,
+        label: String,
+        headers: Map<String, String>,
+        sizeBytes: Long = 0,
+        isPrivate: Boolean = false
+    ): Long {
+        val encoded = headers.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+        val entity = DownloadEntity(
+            url = url,
+            title = title,
+            kind = "VIDEO",
+            qualityLabel = label,
+            formatSelector = "b",
+            ext = "mp4",
+            totalBytes = sizeBytes,
+            isPrivate = isPrivate,
+            headers = encoded.ifBlank { null }
+        )
+        val id = dao.insert(entity)
+        pump()
+        return id
+    }
+
+    private fun parseHeaders(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.lineSequence()
+            .mapNotNull { line ->
+                val index = line.indexOf(':')
+                if (index <= 0) null
+                else line.substring(0, index).trim() to line.substring(index + 1).trim()
+            }
+            .toMap()
+    }
+
     // --------------------------------------------------------------- controls
 
     fun pause(id: Long) {
@@ -354,7 +391,8 @@ class DownloadQueue @Inject constructor(
                     subtitleLang = if (currentSettings.downloadSubtitles) currentSettings.subtitleLang else null,
                     mergeSubtitles = currentSettings.downloadSubtitles,
                     tempDir = tempDir,
-                    processId = processId
+                    processId = processId,
+                    headers = parseHeaders(task.headers)
                 ) { update ->
                     val now = System.currentTimeMillis()
                     if (now - lastUpdate < 700) return@download

@@ -78,6 +78,8 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
     var showPanel by remember { mutableStateOf(false) }
     var panelTab by remember { mutableStateOf(0) }
     val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val sniffed by viewModel.sniffed.collectAsStateWithLifecycle()
+    var showMedia by remember { mutableStateOf(false) }
     val history by viewModel.browseHistory.collectAsStateWithLifecycle()
     val isBookmarked = bookmarks.any { it.url == currentUrl }
 
@@ -132,6 +134,18 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
             }
             IconButton(onClick = { showPanel = true }) {
                 Icon(Icons.Outlined.History, contentDescription = Tr.t("السجل والمفضلة"))
+            }
+            IconButton(onClick = { showMedia = true }, enabled = sniffed.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Download, contentDescription = Tr.t("وسائط مكتشفة"))
+                    if (sniffed.isNotEmpty()) {
+                        Text(
+                            sniffed.size.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -190,10 +204,24 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 webChromeClient = WebChromeClient()
                                 webViewClient = object : WebViewClient() {
+                                    override fun shouldInterceptRequest(
+                                        view: WebView?,
+                                        request: android.webkit.WebResourceRequest?
+                                    ): android.webkit.WebResourceResponse? {
+                                        request?.let { req ->
+                                            viewModel.observeRequest(
+                                                req.url.toString(),
+                                                req.requestHeaders ?: emptyMap()
+                                            )
+                                        }
+                                        return null
+                                    }
+
                                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                         url?.let {
                                             currentUrl = it
                                             address = it
+                                            if (!it.startsWith("about:")) viewModel.startSniffing(it)
                                         }
                                     }
 
@@ -361,6 +389,69 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                     IconButton(onClick = { viewModel.removeBookmark(item.url) }) {
                                         Icon(Icons.Filled.Close, contentDescription = Tr.t("حذف"))
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showMedia) {
+        ModalBottomSheet(onDismissRequest = { showMedia = false }) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        Tr.t("وسائط مكتشفة"),
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { viewModel.clearSniffed() }) { Text(Tr.t("مسح")) }
+                }
+                if (sniffed.isEmpty()) {
+                    Text(
+                        Tr.t("لا توجد وسائط في هذه الصفحة بعد"),
+                        modifier = Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.height(420.dp)) {
+                        items(sniffed, key = { it.url }) { media ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        media.label + " • " + media.kind,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        when {
+                                            media.note == "drm" -> Tr.t("محمي بـ DRM")
+                                            media.note == "blob" -> Tr.t("غير قابل للقراءة (blob)")
+                                            media.sizeBytes > 0 -> com.sayho.sayload.data.FileNamer.formatBytes(media.sizeBytes)
+                                            else -> media.url.take(60)
+                                        },
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                IconButton(
+                                    enabled = media.playable,
+                                    onClick = { viewModel.downloadSniffed(media) }
+                                ) {
+                                    Icon(Icons.Filled.Download, contentDescription = Tr.t("تحميل"))
                                 }
                             }
                         }

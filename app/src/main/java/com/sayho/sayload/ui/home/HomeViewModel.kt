@@ -57,6 +57,7 @@ class HomeViewModel @Inject constructor(
     private val historyDao: HistoryDao,
     private val downloadDao: DownloadDao,
     libraryDao: com.sayho.sayload.data.db.LibraryDao,
+    private val sniffer: com.sayho.sayload.browser.MediaSniffer,
     settingsRepository: com.sayho.sayload.data.SettingsRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -78,6 +79,35 @@ class HomeViewModel @Inject constructor(
             list.filter { !it.isPrivate && (it.kind == "AUDIO" || it.mimeType.startsWith("audio")) }.take(8)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val sniffed: StateFlow<List<com.sayho.sayload.browser.SniffedMedia>> = sniffer.items
+
+    fun startSniffing(url: String) = sniffer.startPage(url)
+
+    fun observeRequest(url: String, headers: Map<String, String>) = sniffer.offer(url, headers)
+
+    fun clearSniffed() = sniffer.clear()
+
+    fun downloadSniffed(item: com.sayho.sayload.browser.SniffedMedia) {
+        if (!item.playable) {
+            val key = if (item.note == "drm") "البث محمي بحماية DRM ولا يمكن تنزيله."
+            else "هذا البث غير قابل للقراءة (blob) ولا يمكن تنزيله."
+            _state.update { it.copy(message = Tr.t(key)) }
+            return
+        }
+        viewModelScope.launch {
+            val fallback = item.url.substringBefore('?').substringAfterLast('/').ifBlank { "stream" }
+            val title = Tr.t("بث من المتصفح") + " - " + item.label + " - " + fallback.take(24)
+            queue.enqueueSniffed(
+                url = item.url,
+                title = title,
+                label = item.label,
+                headers = item.headers,
+                sizeBytes = item.sizeBytes
+            )
+            _state.update { it.copy(message = Tr.t("أضيف إلى الطابور")) }
+        }
+    }
 
     val bookmarks: StateFlow<List<BookmarkEntity>> = historyDao.observeBookmarks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
