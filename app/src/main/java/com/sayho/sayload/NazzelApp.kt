@@ -48,6 +48,7 @@ class NazzelApp : Application(), Configuration.Provider {
                 Log.e(TAG, "engine init failed", t)
             }
             engine.refreshIfStale()
+            runCatching { engine.engineVersion() } // warm the Python runtime so the first download starts fast
         }
     }
 
