@@ -47,8 +47,17 @@ data class HomeUiState(
     val searchResults: List<PlaylistEntry> = emptyList(),
     val suggestions: List<String> = emptyList(),
     val searchSort: String = "RELEVANCE",
-    val searchDuration: String = "ALL"
-)
+    val searchDuration: String = "ALL",
+    val searchTab: String = "ALL",
+    val channel: com.sayho.sayload.data.ChannelInfo? = null,
+    val lists: List<PlaylistEntry> = emptyList(),
+    val listsLoading: Boolean = false,
+    val quickEntry: PlaylistEntry? = null,
+    val quickInfo: MediaInfo? = null,
+    val quickError: String? = null
+) {
+    val resultsMode: Boolean get() = searching || searchResults.isNotEmpty() || error != null && searchQuery.isNotBlank()
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -59,7 +68,7 @@ class HomeViewModel @Inject constructor(
     libraryDao: com.sayho.sayload.data.db.LibraryDao,
     private val sniffer: com.sayho.sayload.browser.MediaSniffer,
     watchDao: com.sayho.sayload.data.db.WatchDao,
-    settingsRepository: com.sayho.sayload.data.SettingsRepository,
+    private val settingsRepository: com.sayho.sayload.data.SettingsRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -200,7 +209,16 @@ class HomeViewModel @Inject constructor(
     fun search() {
         val query = _state.value.searchQuery.trim()
         if (query.isBlank()) return
-        _state.update { it.copy(searching = true, error = null, searchResults = emptyList(), suggestions = emptyList()) }
+        _state.update {
+            it.copy(
+                searching = true, error = null, searchResults = emptyList(), suggestions = emptyList(),
+                channel = null, lists = emptyList(), searchTab = "ALL"
+            )
+        }
+        viewModelScope.launch {
+            val ch = engine.searchChannel(query).getOrNull()
+            if (ch != null && channelMatches(ch.name, query)) _state.update { it.copy(channel = ch) }
+        }
         viewModelScope.launch {
             historyDao.addSearch(SearchHistoryEntity(query))
             engine.search(query, _state.value.searchSort, _state.value.searchDuration)
@@ -229,7 +247,86 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun clearSearch() = _state.update { it.copy(searchResults = emptyList(), searchQuery = "", suggestions = emptyList()) }
+    fun clearSearch() = _state.update {
+        it.copy(
+            searchResults = emptyList(), searchQuery = "", suggestions = emptyList(), error = null,
+            channel = null, lists = emptyList(), searchTab = "ALL"
+        )
+    }
+
+    private fun channelMatches(name: String, query: String): Boolean {
+        fun norm(v: String) = v.lowercase().filter { it.isLetterOrDigit() }
+        val a = norm(name)
+        val b = norm(query)
+        return b.length >= 3 && a.isNotEmpty() && (a.contains(b) || b.contains(a))
+    }
+
+    /** One box for both: a link is analysed, anything else is searched. */
+    fun submitQuery(text: String) {
+        val value = text.trim()
+        if (value.isBlank()) return
+        val link = engine.extractUrl(value)
+        if (link != null && link == value.trimEnd('.', ',')) {
+            _state.update { it.copy(url = link) }
+            analyze()
+        } else {
+            _state.update { it.copy(searchQuery = value) }
+            search()
+        }
+    }
+
+    fun searchFor(query: String) {
+        _state.update { it.copy(searchQuery = query) }
+        search()
+    }
+
+    fun setSearchTab(tab: String) {
+        _state.update { it.copy(searchTab = tab) }
+        val current = _state.value
+        if (tab == "LISTS" && current.lists.isEmpty() && !current.listsLoading && current.searchQuery.isNotBlank()) {
+            _state.update { it.copy(listsLoading = true) }
+            viewModelScope.launch {
+                engine.searchPlaylists(current.searchQuery.trim())
+                    .onSuccess { list -> _state.update { it.copy(lists = list, listsLoading = false) } }
+                    .onFailure { t -> _state.update { it.copy(listsLoading = false, message = t.message) } }
+            }
+        }
+    }
+
+    fun clearAllSearches() = viewModelScope.launch { historyDao.clearSearch() }
+
+    fun openQuick(entry: PlaylistEntry) {
+        _state.update { it.copy(quickEntry = entry, quickInfo = null, quickError = null) }
+        viewModelScope.launch {
+            engine.analyze(entry.url)
+                .onSuccess { info -> _state.update { if (it.quickEntry?.url == entry.url) it.copy(quickInfo = info) else it } }
+                .onFailure { t -> _state.update { if (it.quickEntry?.url == entry.url) it.copy(quickError = t.message ?: Tr.t("تعذّر جلب خيارات التحميل")) else it } }
+        }
+    }
+
+    fun dismissQuick() = _state.update { it.copy(quickEntry = null, quickInfo = null, quickError = null) }
+
+    fun quickMoreFormats() {
+        val info = _state.value.quickInfo ?: return
+        _state.update { it.copy(info = info, quickEntry = null, quickInfo = null, quickError = null) }
+    }
+
+    fun quickDownload(format: FormatOption) {
+        val info = _state.value.quickInfo ?: return
+        viewModelScope.launch {
+            queue.enqueue(info = info, format = format)
+            DownloadService.start(context)
+            _state.update { it.copy(quickEntry = null, quickInfo = null, quickError = null, message = Tr.t("بدأ التحميل")) }
+        }
+    }
+
+    fun toggleSubtitles() {
+        viewModelScope.launch {
+            val on = !settings.value.downloadSubtitles
+            settingsRepository.setDownloadSubtitles(on)
+            _state.update { it.copy(message = if (on) Tr.t("سيتم تنزيل الترجمة") else Tr.t("تم إيقاف الترجمة")) }
+        }
+    }
 
     fun removeSearch(query: String) = viewModelScope.launch { historyDao.removeSearch(query) }
 
