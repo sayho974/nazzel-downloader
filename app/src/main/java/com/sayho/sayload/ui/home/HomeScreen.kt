@@ -115,12 +115,39 @@ fun HomeScreen(
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(Tr.t("نزّل"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        Tr.t("حمّل الفيديو والصوت من أي منصة"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        listOf("بحث", "YouTube", "الموسيقى", "المزيد").forEachIndexed { index, label ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .clickable {
+                                        when (index) {
+                                            1 -> { BrowserBus.open("https://m.youtube.com"); navController.navigate("browser") }
+                                            2 -> navController.navigate("music")
+                                            3 -> navController.navigate("sites")
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    Tr.t(label),
+                                    fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (index == 0) com.sayho.sayload.ui.home.SayOrange else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                if (index == 0) {
+                                    Box(
+                                        Modifier
+                                            .size(width = 28.dp, height = 3.dp)
+                                            .background(com.sayho.sayload.ui.home.SayOrange, RoundedCornerShape(2.dp))
+                                    )
+                                } else Spacer(Modifier.height(3.dp))
+                            }
+                        }
+                    }
                     clipboardUrl?.let { detected ->
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
