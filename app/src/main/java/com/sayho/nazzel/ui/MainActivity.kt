@@ -1,0 +1,106 @@
+package com.sayho.nazzel.ui
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.sayho.nazzel.data.Settings
+import com.sayho.nazzel.data.SettingsRepository
+import com.sayho.nazzel.ui.browser.BrowserScreen
+import com.sayho.nazzel.ui.downloads.DownloadsScreen
+import com.sayho.nazzel.ui.home.HomeScreen
+import com.sayho.nazzel.ui.library.LibraryScreen
+import com.sayho.nazzel.ui.settings.SettingsScreen
+import com.sayho.nazzel.ui.theme.NazzelTheme
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+
+@AndroidEntryPoint
+class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var settingsRepository: SettingsRepository
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = Settings())
+            NazzelTheme(settings.theme) {
+                NazzelRoot(settings)
+            }
+        }
+    }
+}
+
+private data class TabItem(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    TabItem("home", "الرئيسية", Icons.Filled.Home),
+    TabItem("browser", "المتصفح", Icons.Filled.Language),
+    TabItem("downloads", "التحميلات", Icons.Outlined.CloudDownload),
+    TabItem("library", "مكتبتي", Icons.Filled.VideoLibrary),
+    TabItem("settings", "الإعدادات", Icons.Filled.Settings)
+)
+
+@Composable
+private fun NazzelRoot(settings: Settings) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = currentRoute == tab.route,
+                        onClick = {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(tab.icon, contentDescription = tab.label) },
+                        label = { Text(tab.label) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = "home",
+            modifier = Modifier.padding(padding)
+        ) {
+            composable("home") { HomeScreen(navController = navController) }
+            composable("browser") { BrowserScreen() }
+            composable("downloads") { DownloadsScreen() }
+            composable("library") { LibraryScreen() }
+            composable("settings") { SettingsScreen(settings = settings) }
+        }
+    }
+}

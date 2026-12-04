@@ -1,0 +1,24 @@
+package com.sayho.nazzel.data.db
+
+import androidx.room.Database
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [
+        DownloadEntity::class,
+        LibraryItemEntity::class,
+        SearchHistoryEntity::class,
+        BrowseHistoryEntity::class
+    ],
+    version = 1,
+    exportSchema = false
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun downloadDao(): DownloadDao
+    abstract fun libraryDao(): LibraryDao
+    abstract fun historyDao(): HistoryDao
+
+    companion object {
+        const val NAME = "nazzel.db"
+    }
+}

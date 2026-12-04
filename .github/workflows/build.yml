@@ -1,0 +1,67 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Create signing keystore
+        run: |
+          keytool -genkeypair -v -keystore release.jks -storetype JKS \
+            -keyalg RSA -keysize 2048 -validity 10000 -alias nazzel \
+            -storepass nazzel2026 -keypass nazzel2026 \
+            -dname "CN=Nazzel, OU=sayho974, O=Nazzel, L=Cairo, C=EG"
+          cat > keystore.properties <<PROPS
+          storeFile=release.jks
+          storePassword=nazzel2026
+          keyAlias=nazzel
+          keyPassword=nazzel2026
+          PROPS
+
+      - name: Build release APK
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Collect APK
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/*.apk out/Nazzel.apk
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Nazzel-apk
+          path: out/Nazzel.apk
+
+      - name: Publish to Releases
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest"
+          gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create "$TAG" out/Nazzel.apk --repo "$GITHUB_REPOSITORY" \
+            --title "نزّل — أحدث إصدار" \
+            --notes "APK موقّع، مبني تلقائياً من الفرع main. Commit: $GITHUB_SHA" \
+            --target "$GITHUB_SHA"
