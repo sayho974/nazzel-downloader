@@ -64,15 +64,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="latest"
+          TAG="v1.0.2"
           for attempt in 1 2 3 4 5; do
             echo "publish attempt $attempt"
-            gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
-            sleep 3
+            if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+              sleep 3
+            fi
             if gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
-              --title "SayLoad — أحدث إصدار" \
-              --notes "SayLoad v1.0.1 (build 2). APK موقّع بمفتاح ثابت. Commit: $GITHUB_SHA" \
-              --target "$GITHUB_SHA"; then
+              --title "SayLoad v1.0.2 (build 3)" \
+              --notes "SayLoad v1.0.2 (build 3). Fixes downloads, adds diagnostics log, new search UI. Signed with the same permanent key. Commit: $GITHUB_SHA" \
+              --target "$GITHUB_SHA" --latest=false; then
               echo "published"
               exit 0
             fi
