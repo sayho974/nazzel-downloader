@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -112,10 +111,6 @@ private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit) {
         }
     }
 
-    DisposableEffect(player) {
-        onDispose { player?.release() }
-    }
-
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -137,10 +132,10 @@ private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        PlayerView(ctx).apply {
-                            useController = false
-                            this.player = player
-                        }
+                        val view = PlayerView(ctx)
+                        view.useController = false
+                        view.player = player
+                        view
                     }
                 )
             } else {

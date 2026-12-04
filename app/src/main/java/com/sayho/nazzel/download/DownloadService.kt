@@ -18,6 +18,7 @@ import com.sayho.nazzel.data.db.DownloadEntity
 import com.sayho.nazzel.data.db.DownloadStatus
 import com.sayho.nazzel.ui.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -41,7 +42,13 @@ class DownloadService : LifecycleService() {
                         it.status == DownloadStatus.WAITING_NETWORK
                 }
                 if (running.isEmpty()) {
-                    stopSelf()
+                    // small grace period: a task may be about to be added
+                    delay(4000)
+                    val stillEmpty = queue.activeTasks.value.none {
+                        it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED ||
+                            it.status == DownloadStatus.WAITING_NETWORK
+                    }
+                    if (stillEmpty) stopSelf()
                 } else {
                     val manager = getSystemService(NotificationManager::class.java)
                     manager.notify(NOTIFICATION_ID, buildNotification(tasks))
