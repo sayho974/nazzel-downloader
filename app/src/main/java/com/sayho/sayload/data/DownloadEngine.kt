@@ -2,6 +2,7 @@ package com.sayho.sayload.data
 
 import com.sayho.sayload.i18n.Tr
 import android.content.Context
+import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,7 +26,33 @@ class DownloadEngine @Inject constructor(
     companion object {
         private val URL_REGEX = Regex("""https?://[^\s"'<>]+""")
         private var engineReady = false
+        @Volatile var lastInitError: String? = null
     }
+
+    /** Writes the in-app browser's cookies for this URL to a Netscape cookie file, or null if none. */
+    private fun cookieFileFor(url: String): File? = runCatching {
+        val host = android.net.Uri.parse(url).host ?: return null
+        val raw = android.webkit.CookieManager.getInstance().getCookie(url)
+        if (raw.isNullOrBlank()) return null
+        val domain = "." + host.removePrefix("www.").removePrefix("m.")
+        val sb = StringBuilder("# Netscape HTTP Cookie File\n")
+        raw.split(";").forEach { part ->
+            val i = part.indexOf('=')
+            if (i > 0) {
+                val name = part.substring(0, i).trim()
+                val value = part.substring(i + 1).trim()
+                sb.append("$domain\tTRUE\t/\tTRUE\t2147483647\t$name\t$value\n")
+            }
+        }
+        val f = File(context.cacheDir, "cookies.txt")
+        f.writeText(sb.toString())
+        f
+    }.getOrNull()
+
+    private fun outputName(url: String): String =
+        if (url.contains("instagram.com"))
+            "%(uploader_id,uploader,channel|instagram)s__%(id)s.%(ext)s"
+        else "%(title).120B.%(ext)s"
 
     /** Extracts the first http(s) link found inside a shared text. */
     fun extractUrl(text: String?): String? {
@@ -38,19 +65,110 @@ class DownloadEngine @Inject constructor(
         if (engineReady) return
         synchronized(this) {
             if (engineReady) return
-            YoutubeDL.getInstance().init(context)
-            engineReady = true
+            EngineLog.init(context)
+            try {
+                YoutubeDL.getInstance().init(context)
+                try {
+                    FFmpeg.getInstance().init(context)
+                } catch (t: Throwable) {
+                    EngineLog.add("init", "ffmpeg init FAILED " + EngineLog.stack(t))
+                    throw t
+                }
+                engineReady = true
+                lastInitError = null
+                EngineLog.add("init", "ok")
+            } catch (t: Throwable) {
+                lastInitError = EngineLog.stack(t)
+                EngineLog.add("init", "FAILED " + lastInitError)
+                throw IllegalStateException("engine init failed: " + (t.message ?: t.javaClass.simpleName), t)
+            }
         }
     }
 
-    fun engineVersion(): String? = runCatching { YoutubeDL.getInstance().version(context) }.getOrNull()
+    fun engineVersion(): String? {
+        runCatching { ensureInitialized() }
+        val stored = runCatching { YoutubeDL.getInstance().version(context) }.getOrNull()
+        if (!stored.isNullOrBlank()) return stored
+        return runCatching {
+            val request = YoutubeDLRequest(listOf<String>()).addOption("--version")
+            YoutubeDL.getInstance().execute(request, null, null).out.trim().lines().firstOrNull()
+        }.getOrNull()
+    }
 
     suspend fun updateEngine(): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()
             val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+            context.getSharedPreferences("sayload_engine", Context.MODE_PRIVATE)
+                .edit().putLong("last_update", System.currentTimeMillis()).apply()
+            EngineLog.add("update", "manual status=$status version=${engineVersion()}")
             if (status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) Tr.t("المحرك محدّث بالفعل") else Tr.t("تم تحديث المحرك")
+        }.onFailure { EngineLog.add("update", "manual FAILED " + EngineLog.stack(it)) }
+    }
+
+    /** The bundled yt-dlp ages fast; refresh it in the background at most every 12 hours. */
+    suspend fun refreshIfStale(force: Boolean = false) = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences("sayload_engine", Context.MODE_PRIVATE)
+        val last = prefs.getLong("last_update", 0L)
+        if (!force && System.currentTimeMillis() - last < 12L * 3600 * 1000) return@withContext
+        try {
+            ensureInitialized()
+            val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+            prefs.edit().putLong("last_update", System.currentTimeMillis()).apply()
+            EngineLog.add("update", "auto status=$status version=${engineVersion()}")
+        } catch (t: Throwable) {
+            EngineLog.add("update", "auto FAILED " + EngineLog.stack(t))
         }
+    }
+
+    /** Text report shown on the diagnostics screen. */
+    fun report(): String {
+        val sb = StringBuilder()
+        val pkg = runCatching { context.packageManager.getPackageInfo(context.packageName, 0) }.getOrNull()
+        sb.append("SayLoad ").append(pkg?.versionName ?: "?").append('\n')
+        sb.append("Device: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
+            .append(" / Android ").append(android.os.Build.VERSION.RELEASE).append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\n")
+        sb.append("ABIs: ").append(android.os.Build.SUPPORTED_ABIS.joinToString(",")).append('\n')
+        sb.append("Engine (yt-dlp): ").append(engineVersion() ?: "unknown").append('\n')
+        sb.append("Init error: ").append(lastInitError ?: "none").append('\n')
+        val libDir = File(context.applicationInfo.nativeLibraryDir)
+        sb.append("Native libs: ").append(libDir.listFiles()?.joinToString(", ") { it.name + "=" + it.length() / 1024 + "K" } ?: "none").append('\n')
+        val base = File(context.noBackupFilesDir, "youtubedl-android")
+        sb.append("Engine dir: ").append(base.absolutePath).append(" exists=").append(base.exists()).append('\n')
+        sb.append("--- log ---\n").append(EngineLog.text())
+        return sb.toString()
+    }
+
+    /** Runs the whole path once (network, search, extraction, a tiny real download) and logs each step. */
+    fun selfTest() {
+        EngineLog.add("test", "start")
+        runCatching { engineVersion() }.onSuccess { EngineLog.add("test", "yt-dlp version=$it") }
+            .onFailure { EngineLog.add("test", "version FAILED " + EngineLog.stack(it)) }
+        runCatching {
+            val code = okHttpClient.newCall(okhttp3.Request.Builder().url("https://www.youtube.com/generate_204").build())
+                .execute().use { it.code }
+            EngineLog.add("test", "https probe youtube.com -> HTTP $code")
+        }.onFailure { EngineLog.add("test", "https probe FAILED " + EngineLog.stack(it)) }
+        runCatching {
+            ensureInitialized()
+            val request = YoutubeDLRequest("https://www.youtube.com/watch?v=jNQXAC9IVRw")
+                .addOption("--dump-single-json").addOption("--no-warnings").addOption("--no-cache-dir")
+            val out = YoutubeDL.getInstance().execute(request, null, null).out
+            EngineLog.add("test", "extract OK, ${out.length} chars, has formats=" + out.contains("\"formats\""))
+        }.onFailure { EngineLog.add("test", "extract FAILED " + (it.message ?: it.javaClass.simpleName).take(700)) }
+        val dir = File(context.cacheDir, "selftest")
+        runCatching {
+            dir.deleteRecursively()
+            val file = download(
+                url = "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+                selector = "bv*[height<=240]+ba/b[height<=240]",
+                isAudio = false, audioFormat = null, audioBitrate = 0, speedLimitKbps = 0,
+                subtitleLang = null, mergeSubtitles = false, tempDir = dir, processId = "selftest"
+            ) { }
+            EngineLog.add("test", "download OK ${file.name} ${file.length() / 1024}K")
+        }.onFailure { EngineLog.add("test", "download FAILED " + (it.message ?: it.javaClass.simpleName).take(700)) }
+        dir.deleteRecursively()
+        EngineLog.add("test", "end")
     }
 
     // ---------------------------------------------------------------- analysis
@@ -63,6 +181,7 @@ class DownloadEngine @Inject constructor(
                 .addOption("--no-warnings")
                 .addOption("--no-cache-dir")
                 .addOption("--flat-playlist")
+            cookieFileFor(url)?.let { request.addOption("--cookies", it.absolutePath) }
             val response = YoutubeDL.getInstance().execute(request, null, null)
             val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
                 ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
@@ -349,7 +468,7 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         tempDir.mkdirs()
         val request = YoutubeDLRequest(url)
             .addOption("-f", selector)
-            .addOption("-o", File(tempDir, "%(title).120B.%(ext)s").absolutePath)
+            .addOption("-o", File(tempDir, outputName(url)).absolutePath)
             .addOption("--no-playlist")
             .addOption("--no-warnings")
             .addOption("--newline")
@@ -357,6 +476,7 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
             .addOption("--continue")
             .addOption("--retries", 10)
             .addOption("--fragment-retries", 10)
+        cookieFileFor(url)?.let { request.addOption("--cookies", it.absolutePath) }
 
         if (isAudio) {
             request.addOption("-x")
@@ -403,33 +523,81 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     fun cancel(processId: String): Boolean =
         runCatching { YoutubeDL.getInstance().destroyProcessById(processId) }.getOrDefault(false)
 
-    /** Maps engine errors to a clear Arabic message. */
+    /** Maps engine errors to a clear Arabic message and always keeps the real reason visible. */
     fun arabicError(t: Throwable): String {
-        val raw = (t.message ?: "").lowercase()
         val original = t.message ?: ""
+        val raw = original.lowercase()
+        EngineLog.add("error", EngineLog.stack(t) + " :: " + original.take(800))
+        val detail = original.lines().lastOrNull { it.contains("ERROR", ignoreCase = true) }
+            ?: original.lines().lastOrNull { it.isNotBlank() }
+            ?: t.javaClass.simpleName
+        val tail = "\n" + detail.trim().take(220)
+        val network = listOf(
+            "unable to resolve host", "name or service not known", "temporary failure in name resolution",
+            "network is unreachable", "connection refused", "connection reset", "timed out", "no route to host",
+            "failed to establish a new connection", "unknownhostexception", "no address associated"
+        )
         return when {
+            raw.contains("engine init failed") ->
+                Tr.t("تعذّر تشغيل محرك التحميل على هذا الجهاز.") + tail
             raw.contains("unsupported url") || raw.contains("no suitable") ->
                 Tr.t("الرابط غير مدعوم أو غير صالح.")
-            raw.contains("private video") || raw.contains("private") ->
+            raw.contains("private video") ->
                 Tr.t("هذا الفيديو خاص ولا يمكن تحميله.")
             raw.contains("age") && raw.contains("confirm") ->
                 Tr.t("الفيديو مقيّد بالعمر ويحتاج تسجيل دخول.")
             raw.contains("sign in") || raw.contains("login") || raw.contains("cookies") ->
-                Tr.t("المحتوى يحتاج تسجيل دخول. سجّل الدخول من المتصفح المدمج ثم أعد المحاولة.")
+                Tr.t("المحتوى يحتاج تسجيل دخول. سجّل الدخول من المتصفح المدمج ثم أعد المحاولة.") + tail
             raw.contains("not available in your country") || raw.contains("geo") ->
                 Tr.t("المحتوى محجوب جغرافياً.")
             raw.contains("http error 429") || raw.contains("too many requests") ->
                 Tr.t("المنصة حدّت الطلبات مؤقتاً (429). جرّب بعد قليل أو قلّل التحميلات المتزامنة.")
-            raw.contains("unable to download") || raw.contains("connection") || raw.contains("timed out") ||
-                raw.contains("unable to resolve host") ->
-                Tr.t("تعذّر الاتصال بالشبكة. تحقق من الإنترنت وأعد المحاولة.")
+            raw.contains("http error 403") ->
+                Tr.t("رفضت المنصة الطلب (403). حدّث محرك التحميل من الإعدادات ثم أعد المحاولة.") + tail
+            raw.contains("ffmpeg") ->
+                Tr.t("أداة FFmpeg غير جاهزة.") + tail
+            network.any { raw.contains(it) } ->
+                Tr.t("تعذّر الاتصال بالشبكة. تحقق من الإنترنت وأعد المحاولة.") + tail
             raw.contains("requested format") ->
                 Tr.t("الجودة المطلوبة غير متاحة لهذا الفيديو. اختر جودة أخرى.")
             raw.contains("live event") || raw.contains("is live") ->
                 Tr.t("البث المباشر غير مدعوم للتحميل.")
             raw.contains("memory") -> Tr.t("الذاكرة غير كافية لمعالجة هذا الملف.")
-            original.isNotBlank() -> Tr.t("فشل التحميل: ") + original.take(240)
-            else -> Tr.t("فشل غير معروف. جرّب تحديث محرك التحميل من الإعدادات.")
+            original.isNotBlank() -> Tr.t("فشل التحميل: ") + original.take(300)
+            else -> Tr.t("فشل غير معروف. جرّب تحديث محرك التحميل من الإعدادات.") + tail
         }
     }
+
+    // ------------------------------------------------------------ channel / lists search
+
+    private fun searchUrl(query: String, filter: String): String =
+        "https://www.youtube.com/results?search_query=" + java.net.URLEncoder.encode(query, "UTF-8") + "&sp=" + filter
+
+    /** First channel that matches a YouTube search, with its subscriber count when known. */
+    suspend fun searchChannel(query: String): Result<ChannelInfo> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureInitialized()
+            val request = YoutubeDLRequest(searchUrl(query, "EgIQAg%3D%3D"))
+                .addOption("--dump-single-json")
+                .addOption("--no-warnings")
+                .addOption("--no-cache-dir")
+                .addOption("--flat-playlist")
+                .addOption("--playlist-end", 1)
+            val response = YoutubeDL.getInstance().execute(request, null, null)
+            val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+                ?: throw IllegalStateException("no channel data")
+            val e = JSONObject(json).optJSONArray("entries")?.optJSONObject(0)
+                ?: throw IllegalStateException("no channel")
+            ChannelInfo(
+                name = e.optString("title").ifBlank { e.optString("channel") },
+                url = e.optString("url").ifBlank { e.optString("channel_url") },
+                thumbnail = firstThumbnail(e),
+                subscribers = e.optLong("channel_follower_count", 0)
+            )
+        }
+    }
+
+    /** YouTube playlists that match a search. */
+    suspend fun searchPlaylists(query: String): Result<List<PlaylistEntry>> =
+        analyzePlaylist(searchUrl(query, "EgIQAw%3D%3D")).map { it.entries.take(20) }
 }
