@@ -19,6 +19,9 @@ class NazzelApp : Application(), Configuration.Provider {
     lateinit var workerFactory: HiltWorkerFactory
 
     @Inject
+    lateinit var engine: com.sayho.sayload.data.DownloadEngine
+
+    @Inject
     lateinit var settingsRepository: com.sayho.sayload.data.SettingsRepository
 
     override val workManagerConfiguration: Configuration
@@ -36,12 +39,15 @@ class NazzelApp : Application(), Configuration.Provider {
         // The download engine (yt-dlp + FFmpeg) is initialised lazily in the background so the
         // first screen and the share sheet stay fast.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            com.sayho.sayload.data.EngineLog.init(this@NazzelApp)
+            com.sayho.sayload.data.EngineLog.add("app", "started")
             try {
-                YoutubeDL.getInstance().init(this@NazzelApp)
-                Log.i(TAG, "engine ready: ${YoutubeDL.getInstance().version(this@NazzelApp)}")
+                engine.ensureInitialized()
+                Log.i(TAG, "engine ready")
             } catch (t: Throwable) {
                 Log.e(TAG, "engine init failed", t)
             }
+            engine.refreshIfStale()
         }
     }
 
