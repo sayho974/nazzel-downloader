@@ -11,6 +11,7 @@ import com.sayho.sayload.data.db.DownloadDao
 import com.sayho.sayload.data.db.HistoryDao
 import com.sayho.sayload.data.db.LibraryDao
 import com.sayho.sayload.data.db.PlaylistDao
+import com.sayho.sayload.data.db.WatchDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -47,6 +48,9 @@ object AppModule {
 
     @Provides
     fun providePlaylistDao(db: AppDatabase): PlaylistDao = db.playlistDao()
+
+    @Provides
+    fun provideWatchDao(db: AppDatabase): WatchDao = db.watchDao()
 
     @Provides
     @Singleton

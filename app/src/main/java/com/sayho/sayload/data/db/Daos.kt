@@ -149,3 +149,19 @@ interface PlaylistDao {
     @Query("DELETE FROM playlist_tracks WHERE id = :id")
     suspend fun deleteTrack(id: Long)
 }
+
+@Dao
+interface WatchDao {
+
+    @Query("SELECT * FROM watch_history ORDER BY at DESC LIMIT 30")
+    fun observeRecent(): Flow<List<WatchEntity>>
+
+    @Query("DELETE FROM watch_history WHERE uri = :uri")
+    suspend fun removeByUri(uri: String)
+
+    @Insert
+    suspend fun insert(item: WatchEntity): Long
+
+    @Query("DELETE FROM watch_history")
+    suspend fun clear()
+}

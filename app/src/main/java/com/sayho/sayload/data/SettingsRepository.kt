@@ -42,7 +42,8 @@ data class Settings(
     val showRecent: Boolean = true,
     val showSearch: Boolean = true,
     val showMusic: Boolean = true,
-    val homeOrder: String = "SEARCH,PLATFORMS,TRENDING,MUSIC,RECENT",
+    val showWatched: Boolean = true,
+    val homeOrder: String = "SEARCH,PLATFORMS,TRENDING,MUSIC,WATCHED,RECENT",
     val language: String = "ar",
     val biometricUnlock: Boolean = true,
     val autoLockOnLeave: Boolean = true,
@@ -83,6 +84,7 @@ class SettingsRepository @Inject constructor(
         val showRecent = booleanPreferencesKey("show_recent")
         val showSearch = booleanPreferencesKey("show_search")
         val showMusic = booleanPreferencesKey("show_music")
+        val showWatched = booleanPreferencesKey("show_watched")
         val homeOrder = stringPreferencesKey("home_order")
         val language = stringPreferencesKey("language")
         val biometricUnlock = booleanPreferencesKey("biometric_unlock")
@@ -121,7 +123,8 @@ class SettingsRepository @Inject constructor(
             showRecent = p[Keys.showRecent] ?: true,
             showSearch = p[Keys.showSearch] ?: true,
             showMusic = p[Keys.showMusic] ?: true,
-            homeOrder = p[Keys.homeOrder] ?: "SEARCH,PLATFORMS,TRENDING,MUSIC,RECENT",
+            showWatched = p[Keys.showWatched] ?: true,
+            homeOrder = p[Keys.homeOrder] ?: "SEARCH,PLATFORMS,TRENDING,MUSIC,WATCHED,RECENT",
             language = p[Keys.language] ?: "ar",
             biometricUnlock = p[Keys.biometricUnlock] ?: true,
             autoLockOnLeave = p[Keys.autoLockOnLeave] ?: true,
@@ -158,6 +161,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowRecent(v: Boolean) = store.edit { it[Keys.showRecent] = v }
     suspend fun setShowSearch(v: Boolean) = store.edit { it[Keys.showSearch] = v }
     suspend fun setShowMusic(v: Boolean) = store.edit { it[Keys.showMusic] = v }
+    suspend fun setShowWatched(v: Boolean) = store.edit { it[Keys.showWatched] = v }
     suspend fun setHomeOrder(v: String) = store.edit { it[Keys.homeOrder] = v }
     suspend fun setLanguage(v: String) = store.edit { it[Keys.language] = v }
     suspend fun setBiometricUnlock(v: Boolean) = store.edit { it[Keys.biometricUnlock] = v }

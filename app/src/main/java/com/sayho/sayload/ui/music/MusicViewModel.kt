@@ -44,6 +44,7 @@ data class MusicUiState(
 class MusicViewModel @Inject constructor(
     libraryDao: LibraryDao,
     private val playlistDao: com.sayho.sayload.data.db.PlaylistDao,
+    private val watchDao: com.sayho.sayload.data.db.WatchDao,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -171,6 +172,18 @@ class MusicViewModel @Inject constructor(
                 .build()
         }
         if (items.isEmpty()) return
+        val chosen = list[startIndex.coerceIn(0, list.lastIndex)]
+        runCatching {
+            watchDao.removeByUri(chosen.uri)
+            watchDao.insert(
+                com.sayho.sayload.data.db.WatchEntity(
+                    uri = chosen.uri,
+                    title = chosen.title,
+                    mimeType = chosen.mimeType,
+                    kind = chosen.kind
+                )
+            )
+        }
         c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0)
         c.prepare()
         c.play()

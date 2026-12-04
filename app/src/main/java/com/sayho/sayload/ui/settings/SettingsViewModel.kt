@@ -79,6 +79,7 @@ class SettingsViewModel @Inject constructor(
     fun setShowSearch(value: Boolean) = viewModelScope.launch { repository.setShowSearch(value) }
     fun setShowPlatforms(value: Boolean) = viewModelScope.launch { repository.setShowPlatforms(value) }
     fun setShowTrending(value: Boolean) = viewModelScope.launch { repository.setShowTrending(value) }
+    fun setShowWatched(value: Boolean) = viewModelScope.launch { repository.setShowWatched(value) }
     fun setShowMusic(value: Boolean) = viewModelScope.launch { repository.setShowMusic(value) }
     fun setShowRecent(value: Boolean) = viewModelScope.launch { repository.setShowRecent(value) }
     fun togglePlatform(name: String) = viewModelScope.launch {
@@ -102,7 +103,7 @@ class SettingsViewModel @Inject constructor(
 
     fun moveHomeSection(id: String, up: Boolean) = viewModelScope.launch {
         val current = settings.value.homeOrder.split(",").filter { it.isNotBlank() }.toMutableList()
-        listOf("SEARCH", "PLATFORMS", "TRENDING", "MUSIC", "RECENT").forEach { if (it !in current) current.add(it) }
+        listOf("SEARCH", "PLATFORMS", "TRENDING", "MUSIC", "WATCHED", "RECENT").forEach { if (it !in current) current.add(it) }
         val index = current.indexOf(id)
         if (index < 0) return@launch
         val target = if (up) index - 1 else index + 1

@@ -86,6 +86,8 @@ fun SettingsScreen(
         SwitchRow(Tr.t("إظهار مربع البحث"), settings.showSearch, viewModel::setShowSearch)
         SwitchRow(Tr.t("إظهار المنصات المدعومة"), settings.showPlatforms, viewModel::setShowPlatforms)
         SwitchRow(Tr.t("إظهار الرائج الآن"), settings.showTrending, viewModel::setShowTrending)
+        SwitchRow(Tr.t("إظهار قسم الموسيقى"), settings.showMusic, viewModel::setShowMusic)
+        SwitchRow(Tr.t("إظهار ما شوهد مؤخراً"), settings.showWatched, viewModel::setShowWatched)
         SwitchRow(Tr.t("إظهار آخر التحميلات"), settings.showRecent, viewModel::setShowRecent)
 
         GroupTitle(Tr.t("ترتيب أقسام الشاشة الرئيسية"))
@@ -94,6 +96,7 @@ fun SettingsScreen(
             "PLATFORMS" to Tr.t("المنصات المدعومة"),
             "TRENDING" to Tr.t("الرائج الآن"),
             "MUSIC" to Tr.t("الموسيقى"),
+            "WATCHED" to Tr.t("شوهد مؤخراً"),
             "RECENT" to Tr.t("آخر التحميلات")
         )
         settings.homeOrder.split(",").filter { it.isNotBlank() }.forEach { sectionId ->

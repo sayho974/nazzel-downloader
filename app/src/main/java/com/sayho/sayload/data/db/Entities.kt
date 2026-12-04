@@ -100,3 +100,13 @@ data class PlaylistTrackEntity(
     val position: Int = 0,
     val addedAt: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "watch_history")
+data class WatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val uri: String,
+    val title: String,
+    val mimeType: String = "video/mp4",
+    val kind: String = "VIDEO",
+    val at: Long = System.currentTimeMillis()
+)

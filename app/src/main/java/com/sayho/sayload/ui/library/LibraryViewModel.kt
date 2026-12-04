@@ -36,6 +36,7 @@ enum class LibrarySort(private val arabicLabel: String) {
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     private val repo: LibraryRepository,
+    private val watchDao: com.sayho.sayload.data.db.WatchDao,
     settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -111,6 +112,18 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun play(item: LibraryItemEntity) = viewModelScope.launch {
+        runCatching {
+            if (item.isPrivate) return@runCatching
+            watchDao.removeByUri(item.uri)
+            watchDao.insert(
+                com.sayho.sayload.data.db.WatchEntity(
+                    uri = item.uri,
+                    title = item.title,
+                    mimeType = item.mimeType,
+                    kind = item.kind
+                )
+            )
+        }
         val path = repo.playable(item)
         val intent = Intent(context, PlayerActivity::class.java)
             .putExtra("uri", path)

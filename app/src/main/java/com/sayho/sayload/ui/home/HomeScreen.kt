@@ -79,6 +79,7 @@ fun HomeScreen(
     val searches by viewModel.searches.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val music by viewModel.musicTracks.collectAsStateWithLifecycle()
+    val watched by viewModel.recentWatched.collectAsStateWithLifecycle()
     var clipboardUrl by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiContext = androidx.compose.ui.platform.LocalContext.current
@@ -196,6 +197,19 @@ fun HomeScreen(
                     "PLATFORMS" -> if (settings.showPlatforms) platformsSection(navController, settings)
                     "TRENDING" -> if (settings.showTrending) trendingSection(viewModel, state)
                     "MUSIC" -> if (settings.showMusic) musicSection(music) { navController.navigate("music") }
+                    "WATCHED" -> if (settings.showWatched) watchedSection(watched) { entry ->
+                        runCatching {
+                            uiContext.startActivity(
+                                android.content.Intent(
+                                    uiContext,
+                                    com.sayho.sayload.ui.player.PlayerActivity::class.java
+                                )
+                                    .putExtra("uri", entry.uri)
+                                    .putExtra("title", entry.title)
+                                    .putExtra("mime", entry.mimeType)
+                            )
+                        }
+                    }
                     "RECENT" -> if (settings.showRecent) recentSection(recent)
                 }
             }
@@ -503,6 +517,44 @@ private fun androidx.compose.foundation.lazy.LazyListScope.musicSection(
                         )
                         Text(
                             FileNamer.formatBytes(track.sizeBytes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.watchedSection(
+    recent: List<com.sayho.sayload.data.db.WatchEntity>,
+    onOpen: (com.sayho.sayload.data.db.WatchEntity) -> Unit
+) {
+    item { SectionTitle(Tr.t("شوهد مؤخراً")) }
+    if (recent.isEmpty()) {
+        item { EmptyState(Tr.t("لا توجد عناصر في هذا القسم")) }
+    } else {
+        item {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp)
+            ) {
+                items(recent.take(8)) { entry ->
+                    Column(
+                        modifier = Modifier
+                            .width(150.dp)
+                            .padding(end = 10.dp)
+                            .clickable { onOpen(entry) }
+                    ) {
+                        Text(
+                            entry.title,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            if (entry.kind == "AUDIO") Tr.t("صوت") else Tr.t("فيديو"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

@@ -58,6 +58,7 @@ class HomeViewModel @Inject constructor(
     private val downloadDao: DownloadDao,
     libraryDao: com.sayho.sayload.data.db.LibraryDao,
     private val sniffer: com.sayho.sayload.browser.MediaSniffer,
+    watchDao: com.sayho.sayload.data.db.WatchDao,
     settingsRepository: com.sayho.sayload.data.SettingsRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -78,6 +79,9 @@ class HomeViewModel @Inject constructor(
         .map { list ->
             list.filter { !it.isPrivate && (it.kind == "AUDIO" || it.mimeType.startsWith("audio")) }.take(8)
         }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recentWatched: StateFlow<List<com.sayho.sayload.data.db.WatchEntity>> = watchDao.observeRecent()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val sniffed: StateFlow<List<com.sayho.sayload.browser.SniffedMedia>> = sniffer.items
