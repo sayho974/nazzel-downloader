@@ -93,6 +93,7 @@ fun SettingsScreen(
             "SEARCH" to Tr.t("البحث"),
             "PLATFORMS" to Tr.t("المنصات المدعومة"),
             "TRENDING" to Tr.t("الرائج الآن"),
+            "MUSIC" to Tr.t("الموسيقى"),
             "RECENT" to Tr.t("آخر التحميلات")
         )
         settings.homeOrder.split(",").filter { it.isNotBlank() }.forEach { sectionId ->
@@ -113,6 +114,37 @@ fun SettingsScreen(
                 IconButton(onClick = { viewModel.moveHomeSection(sectionId, false) }) {
                     Icon(Icons.Filled.KeyboardArrowDown, contentDescription = Tr.t("أسفل"))
                 }
+            }
+        }
+
+        GroupTitle(Tr.t("المنصات في الشاشة الرئيسية"))
+        val hiddenPlatforms = settings.hiddenPlatforms.split(",").filter { it.isNotBlank() }.toSet()
+        val platformOrder = (settings.platformOrder.split(",").filter { it.isNotBlank() } +
+            com.sayho.sayload.ui.home.defaultPlatforms.map { it.name }.filter {
+                it !in settings.platformOrder.split(",")
+            })
+        platformOrder.forEach { platformName ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    Tr.t(platformName),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { viewModel.movePlatform(platformName, true) }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = Tr.t("أعلى"))
+                }
+                IconButton(onClick = { viewModel.movePlatform(platformName, false) }) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = Tr.t("أسفل"))
+                }
+                Switch(
+                    checked = platformName !in hiddenPlatforms,
+                    onCheckedChange = { viewModel.togglePlatform(platformName) }
+                )
             }
         }
 

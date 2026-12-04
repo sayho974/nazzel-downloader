@@ -41,10 +41,13 @@ data class Settings(
     val showPlatforms: Boolean = true,
     val showRecent: Boolean = true,
     val showSearch: Boolean = true,
-    val homeOrder: String = "SEARCH,PLATFORMS,TRENDING,RECENT",
+    val showMusic: Boolean = true,
+    val homeOrder: String = "SEARCH,PLATFORMS,TRENDING,MUSIC,RECENT",
     val language: String = "ar",
     val biometricUnlock: Boolean = true,
-    val autoLockOnLeave: Boolean = true
+    val autoLockOnLeave: Boolean = true,
+    val platformOrder: String = "",
+    val hiddenPlatforms: String = ""
 )
 
 @Singleton
@@ -79,10 +82,13 @@ class SettingsRepository @Inject constructor(
         val showPlatforms = booleanPreferencesKey("show_platforms")
         val showRecent = booleanPreferencesKey("show_recent")
         val showSearch = booleanPreferencesKey("show_search")
+        val showMusic = booleanPreferencesKey("show_music")
         val homeOrder = stringPreferencesKey("home_order")
         val language = stringPreferencesKey("language")
         val biometricUnlock = booleanPreferencesKey("biometric_unlock")
         val autoLockOnLeave = booleanPreferencesKey("auto_lock_leave")
+        val platformOrder = stringPreferencesKey("platform_order")
+        val hiddenPlatforms = stringPreferencesKey("hidden_platforms")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -114,10 +120,13 @@ class SettingsRepository @Inject constructor(
             showPlatforms = p[Keys.showPlatforms] ?: true,
             showRecent = p[Keys.showRecent] ?: true,
             showSearch = p[Keys.showSearch] ?: true,
-            homeOrder = p[Keys.homeOrder] ?: "SEARCH,PLATFORMS,TRENDING,RECENT",
+            showMusic = p[Keys.showMusic] ?: true,
+            homeOrder = p[Keys.homeOrder] ?: "SEARCH,PLATFORMS,TRENDING,MUSIC,RECENT",
             language = p[Keys.language] ?: "ar",
             biometricUnlock = p[Keys.biometricUnlock] ?: true,
-            autoLockOnLeave = p[Keys.autoLockOnLeave] ?: true
+            autoLockOnLeave = p[Keys.autoLockOnLeave] ?: true,
+            platformOrder = p[Keys.platformOrder] ?: "",
+            hiddenPlatforms = p[Keys.hiddenPlatforms] ?: ""
         )
     }
 
@@ -148,10 +157,13 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowPlatforms(v: Boolean) = store.edit { it[Keys.showPlatforms] = v }
     suspend fun setShowRecent(v: Boolean) = store.edit { it[Keys.showRecent] = v }
     suspend fun setShowSearch(v: Boolean) = store.edit { it[Keys.showSearch] = v }
+    suspend fun setShowMusic(v: Boolean) = store.edit { it[Keys.showMusic] = v }
     suspend fun setHomeOrder(v: String) = store.edit { it[Keys.homeOrder] = v }
     suspend fun setLanguage(v: String) = store.edit { it[Keys.language] = v }
     suspend fun setBiometricUnlock(v: Boolean) = store.edit { it[Keys.biometricUnlock] = v }
     suspend fun setAutoLockOnLeave(v: Boolean) = store.edit { it[Keys.autoLockOnLeave] = v }
+    suspend fun setPlatformOrder(v: String) = store.edit { it[Keys.platformOrder] = v }
+    suspend fun setHiddenPlatforms(v: String) = store.edit { it[Keys.hiddenPlatforms] = v }
 
     /** Restores every preference to its default value. */
     suspend fun resetAll() = store.edit { it.clear() }

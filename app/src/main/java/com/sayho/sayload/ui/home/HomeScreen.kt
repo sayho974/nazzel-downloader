@@ -66,18 +66,6 @@ import com.sayho.sayload.ui.components.MediaRow
 import com.sayho.sayload.ui.components.SectionTitle
 import com.sayho.sayload.ui.components.Thumbnail
 
-private data class Platform(val name: String, val url: String, val color: Color)
-
-private val platforms = listOf(
-    Platform("يوتيوب", "https://m.youtube.com", Color(0xFFFF0033)),
-    Platform("تيك توك", "https://www.tiktok.com", Color(0xFF00F2EA)),
-    Platform("فيسبوك", "https://m.facebook.com", Color(0xFF1877F2)),
-    Platform("إنستجرام", "https://www.instagram.com", Color(0xFFE1306C)),
-    Platform("X", "https://x.com", Color(0xFF1D9BF0)),
-    Platform("ساوند كلاود", "https://m.soundcloud.com", Color(0xFFFF5500)),
-    Platform("ديلي موشن", "https://www.dailymotion.com", Color(0xFF0066DC)),
-    Platform("فيميو", "https://vimeo.com", Color(0xFF1AB7EA))
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,6 +78,7 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     val searches by viewModel.searches.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val music by viewModel.musicTracks.collectAsStateWithLifecycle()
     var clipboardUrl by remember { mutableStateOf<String?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiContext = androidx.compose.ui.platform.LocalContext.current
@@ -204,8 +193,9 @@ fun HomeScreen(
             order.forEach { section ->
                 when (section) {
                     "SEARCH" -> if (settings.showSearch) searchSection(viewModel, state, searches)
-                    "PLATFORMS" -> if (settings.showPlatforms) platformsSection(navController)
+                    "PLATFORMS" -> if (settings.showPlatforms) platformsSection(navController, settings)
                     "TRENDING" -> if (settings.showTrending) trendingSection(viewModel, state)
+                    "MUSIC" -> if (settings.showMusic) musicSection(music) { navController.navigate("music") }
                     "RECENT" -> if (settings.showRecent) recentSection(recent)
                 }
             }
@@ -372,7 +362,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
             }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
-    navController: NavController
+    navController: NavController,
+    settings: com.sayho.sayload.data.Settings
 ) {
             item { SectionTitle(Tr.t("المنصات المدعومة")) }
             item {
@@ -384,6 +375,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
                         .padding(horizontal = 12.dp),
                     userScrollEnabled = false
                 ) {
+                    val platforms = visiblePlatforms(settings.platformOrder, settings.hiddenPlatforms)
                     items(platforms.size) { index ->
                         val platform = platforms[index]
                         Column(
@@ -469,6 +461,57 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trendingSection(
                 }
             }
             }
+
+private fun androidx.compose.foundation.lazy.LazyListScope.musicSection(
+    tracks: List<com.sayho.sayload.data.db.LibraryItemEntity>,
+    onOpenAll: () -> Unit
+) {
+    item { SectionTitle(Tr.t("الموسيقى"), Tr.t("فتح المشغل")) { onOpenAll() } }
+    if (tracks.isEmpty()) {
+        item { EmptyState(Tr.t("لا توجد ملفات صوتية"), Tr.t("نزّل ملفات صوتية أو MP3 لتظهر هنا في المشغل")) }
+    } else {
+        item {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp)
+            ) {
+                items(tracks) { track ->
+                    Column(
+                        modifier = Modifier
+                            .width(170.dp)
+                            .padding(end = 10.dp)
+                            .clickable { onOpenAll() }
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(96.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant,
+                                    RoundedCornerShape(12.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("♪", style = MaterialTheme.typography.headlineMedium)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            track.title,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            FileNamer.formatBytes(track.sizeBytes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 private fun androidx.compose.foundation.lazy.LazyListScope.recentSection(
     recent: List<com.sayho.sayload.data.db.DownloadEntity>

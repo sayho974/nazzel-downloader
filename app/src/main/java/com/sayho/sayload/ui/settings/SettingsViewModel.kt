@@ -79,10 +79,30 @@ class SettingsViewModel @Inject constructor(
     fun setShowSearch(value: Boolean) = viewModelScope.launch { repository.setShowSearch(value) }
     fun setShowPlatforms(value: Boolean) = viewModelScope.launch { repository.setShowPlatforms(value) }
     fun setShowTrending(value: Boolean) = viewModelScope.launch { repository.setShowTrending(value) }
+    fun setShowMusic(value: Boolean) = viewModelScope.launch { repository.setShowMusic(value) }
     fun setShowRecent(value: Boolean) = viewModelScope.launch { repository.setShowRecent(value) }
+    fun togglePlatform(name: String) = viewModelScope.launch {
+        val hidden = settings.value.hiddenPlatforms.split(",").filter { it.isNotBlank() }.toMutableList()
+        if (name in hidden) hidden.remove(name) else hidden.add(name)
+        repository.setHiddenPlatforms(hidden.joinToString(","))
+    }
+
+    fun movePlatform(name: String, up: Boolean) = viewModelScope.launch {
+        val current = settings.value.platformOrder.split(",").filter { it.isNotBlank() }.toMutableList()
+        com.sayho.sayload.ui.home.defaultPlatforms.forEach { if (it.name !in current) current.add(it.name) }
+        val index = current.indexOf(name)
+        if (index < 0) return@launch
+        val target = if (up) index - 1 else index + 1
+        if (target !in current.indices) return@launch
+        val moved = current[index]
+        current[index] = current[target]
+        current[target] = moved
+        repository.setPlatformOrder(current.joinToString(","))
+    }
+
     fun moveHomeSection(id: String, up: Boolean) = viewModelScope.launch {
         val current = settings.value.homeOrder.split(",").filter { it.isNotBlank() }.toMutableList()
-        listOf("SEARCH", "PLATFORMS", "TRENDING", "RECENT").forEach { if (it !in current) current.add(it) }
+        listOf("SEARCH", "PLATFORMS", "TRENDING", "MUSIC", "RECENT").forEach { if (it !in current) current.add(it) }
         val index = current.indexOf(id)
         if (index < 0) return@launch
         val target = if (up) index - 1 else index + 1

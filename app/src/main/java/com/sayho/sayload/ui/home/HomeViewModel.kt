@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,6 +56,7 @@ class HomeViewModel @Inject constructor(
     private val queue: DownloadQueue,
     private val historyDao: HistoryDao,
     private val downloadDao: DownloadDao,
+    libraryDao: com.sayho.sayload.data.db.LibraryDao,
     settingsRepository: com.sayho.sayload.data.SettingsRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -70,6 +72,12 @@ class HomeViewModel @Inject constructor(
 
     val settings: StateFlow<com.sayho.sayload.data.Settings> = settingsRepository.settings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.sayho.sayload.data.Settings())
+
+    val musicTracks: StateFlow<List<com.sayho.sayload.data.db.LibraryItemEntity>> = libraryDao.observeAll()
+        .map { list ->
+            list.filter { !it.isPrivate && (it.kind == "AUDIO" || it.mimeType.startsWith("audio")) }.take(8)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val bookmarks: StateFlow<List<BookmarkEntity>> = historyDao.observeBookmarks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
