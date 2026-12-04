@@ -10,7 +10,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -75,6 +80,34 @@ fun SettingsScreen(
         SwitchRow("إظهار المنصات المدعومة", settings.showPlatforms, viewModel::setShowPlatforms)
         SwitchRow("إظهار الرائج الآن", settings.showTrending, viewModel::setShowTrending)
         SwitchRow("إظهار آخر التحميلات", settings.showRecent, viewModel::setShowRecent)
+
+        GroupTitle("ترتيب أقسام الشاشة الرئيسية")
+        val sectionLabels = mapOf(
+            "SEARCH" to "البحث",
+            "PLATFORMS" to "المنصات المدعومة",
+            "TRENDING" to "الرائج الآن",
+            "RECENT" to "آخر التحميلات"
+        )
+        settings.homeOrder.split(",").filter { it.isNotBlank() }.forEach { sectionId ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    sectionLabels[sectionId] ?: sectionId,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { viewModel.moveHomeSection(sectionId, true) }) {
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "أعلى")
+                }
+                IconButton(onClick = { viewModel.moveHomeSection(sectionId, false) }) {
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "أسفل")
+                }
+            }
+        }
 
         GroupTitle("الجودة والصيغة الافتراضية")
         ChipRow(

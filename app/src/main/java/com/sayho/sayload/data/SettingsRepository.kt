@@ -40,7 +40,8 @@ data class Settings(
     val showTrending: Boolean = true,
     val showPlatforms: Boolean = true,
     val showRecent: Boolean = true,
-    val showSearch: Boolean = true
+    val showSearch: Boolean = true,
+    val homeOrder: String = "SEARCH,PLATFORMS,TRENDING,RECENT"
 )
 
 @Singleton
@@ -75,6 +76,7 @@ class SettingsRepository @Inject constructor(
         val showPlatforms = booleanPreferencesKey("show_platforms")
         val showRecent = booleanPreferencesKey("show_recent")
         val showSearch = booleanPreferencesKey("show_search")
+        val homeOrder = stringPreferencesKey("home_order")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -105,7 +107,8 @@ class SettingsRepository @Inject constructor(
             showTrending = p[Keys.showTrending] ?: true,
             showPlatforms = p[Keys.showPlatforms] ?: true,
             showRecent = p[Keys.showRecent] ?: true,
-            showSearch = p[Keys.showSearch] ?: true
+            showSearch = p[Keys.showSearch] ?: true,
+            homeOrder = p[Keys.homeOrder] ?: "SEARCH,PLATFORMS,TRENDING,RECENT"
         )
     }
 
@@ -136,6 +139,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowPlatforms(v: Boolean) = store.edit { it[Keys.showPlatforms] = v }
     suspend fun setShowRecent(v: Boolean) = store.edit { it[Keys.showRecent] = v }
     suspend fun setShowSearch(v: Boolean) = store.edit { it[Keys.showSearch] = v }
+    suspend fun setHomeOrder(v: String) = store.edit { it[Keys.homeOrder] = v }
 
     /** Restores every preference to its default value. */
     suspend fun resetAll() = store.edit { it.clear() }

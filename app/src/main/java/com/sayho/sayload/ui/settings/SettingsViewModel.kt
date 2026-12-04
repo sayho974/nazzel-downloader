@@ -76,6 +76,19 @@ class SettingsViewModel @Inject constructor(
     fun setShowPlatforms(value: Boolean) = viewModelScope.launch { repository.setShowPlatforms(value) }
     fun setShowTrending(value: Boolean) = viewModelScope.launch { repository.setShowTrending(value) }
     fun setShowRecent(value: Boolean) = viewModelScope.launch { repository.setShowRecent(value) }
+    fun moveHomeSection(id: String, up: Boolean) = viewModelScope.launch {
+        val current = settings.value.homeOrder.split(",").filter { it.isNotBlank() }.toMutableList()
+        listOf("SEARCH", "PLATFORMS", "TRENDING", "RECENT").forEach { if (it !in current) current.add(it) }
+        val index = current.indexOf(id)
+        if (index < 0) return@launch
+        val target = if (up) index - 1 else index + 1
+        if (target !in current.indices) return@launch
+        val moved = current[index]
+        current[index] = current[target]
+        current[target] = moved
+        repository.setHomeOrder(current.joinToString(","))
+    }
+
     fun resetAll() = viewModelScope.launch {
         repository.resetAll()
         _message.value = "تمت استعادة الإعدادات الافتراضية"

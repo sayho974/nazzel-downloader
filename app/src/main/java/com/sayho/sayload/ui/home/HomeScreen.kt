@@ -199,7 +199,57 @@ fun HomeScreen(
                 }
             }
 
-            if (settings.showSearch) {
+                        val order = settings.homeOrder.split(",").filter { it.isNotBlank() }
+            order.forEach { section ->
+                when (section) {
+                    "SEARCH" -> if (settings.showSearch) searchSection(viewModel, state, searches)
+                    "PLATFORMS" -> if (settings.showPlatforms) platformsSection(navController)
+                    "TRENDING" -> if (settings.showTrending) trendingSection(viewModel, state)
+                    "RECENT" -> if (settings.showRecent) recentSection(recent)
+                }
+            }
+
+
+            
+
+            
+
+            
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+        )
+    }
+
+    if (state.info != null) {
+        ModalBottomSheet(onDismissRequest = viewModel::dismissInfo) {
+            AnalysisContent(
+                info = state.info!!,
+                defaultTab = "VIDEO",
+                defaultQuality = "1080p",
+                isPrivate = false,
+                busy = state.busy,
+                onDownload = { format, options -> viewModel.download(format, options) },
+                onOpenPlaylist = {
+                    val url = state.info!!.url
+                    viewModel.dismissInfo()
+                    navController.navigate("playlist?url=" + android.net.Uri.encode(url))
+                }
+            )
+        }
+    }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
+    viewModel: HomeViewModel,
+    state: HomeUiState,
+    searches: List<com.sayho.sayload.data.db.SearchHistoryEntity>
+) {
             item {
                 Row(
                     modifier = Modifier
@@ -320,7 +370,9 @@ fun HomeScreen(
             }
             }
 
-            if (settings.showPlatforms) {
+private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
+    navController: NavController
+) {
             item { SectionTitle("المنصات المدعومة") }
             item {
                 LazyVerticalGrid(
@@ -368,7 +420,10 @@ fun HomeScreen(
             }
             }
 
-            if (settings.showTrending) {
+private fun androidx.compose.foundation.lazy.LazyListScope.trendingSection(
+    viewModel: HomeViewModel,
+    state: HomeUiState
+) {
             if (state.loadingTrending) {
                 item {
                     Row(
@@ -414,7 +469,9 @@ fun HomeScreen(
             }
             }
 
-            if (settings.showRecent) {
+private fun androidx.compose.foundation.lazy.LazyListScope.recentSection(
+    recent: List<com.sayho.sayload.data.db.DownloadEntity>
+) {
             item { SectionTitle("آخر التحميلات") }
             if (recent.isEmpty()) {
                 item { EmptyState("لا توجد تحميلات بعد", "الصق رابطاً في الأعلى أو شارك رابطاً من أي تطبيق") }
@@ -429,32 +486,3 @@ fun HomeScreen(
                 }
             }
             }
-            item { Spacer(Modifier.height(24.dp)) }
-        }
-
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(12.dp)
-        )
-    }
-
-    if (state.info != null) {
-        ModalBottomSheet(onDismissRequest = viewModel::dismissInfo) {
-            AnalysisContent(
-                info = state.info!!,
-                defaultTab = "VIDEO",
-                defaultQuality = "1080p",
-                isPrivate = false,
-                busy = state.busy,
-                onDownload = { format, options -> viewModel.download(format, options) },
-                onOpenPlaylist = {
-                    val url = state.info!!.url
-                    viewModel.dismissInfo()
-                    navController.navigate("playlist?url=" + android.net.Uri.encode(url))
-                }
-            )
-        }
-    }
-}
