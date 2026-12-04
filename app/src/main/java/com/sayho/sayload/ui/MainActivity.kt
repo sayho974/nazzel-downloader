@@ -104,10 +104,22 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
                         onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (currentRoute != tab.route) {
+                                if (tab.route == "home") {
+                                    // go straight back to Home without saving or restoring heavy state
+                                    if (!navController.popBackStack("home", false)) {
+                                        navController.navigate("home") {
+                                            popUpTo(navController.graph.findStartDestination().id)
+                                            launchSingleTop = true
+                                        }
+                                    }
+                                } else {
+                                    navController.navigate(tab.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                }
                             }
                         },
                         icon = { Icon(tab.icon, contentDescription = Tr.t(tab.label)) },
@@ -130,9 +142,11 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
             composable("settings") {
                 SettingsScreen(
                     settings = settings,
-                    onOpenAbout = { navController.navigate("about") }
+                    onOpenAbout = { navController.navigate("about") },
+                    onOpenLog = { navController.navigate("log") }
                 )
             }
+            composable("log") { com.sayho.sayload.ui.log.LogScreen() }
             composable("about") { AboutScreen() }
             composable(
                 route = "playlist?url={url}",
