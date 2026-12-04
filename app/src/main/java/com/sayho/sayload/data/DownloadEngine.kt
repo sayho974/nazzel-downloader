@@ -173,7 +173,27 @@ class DownloadEngine @Inject constructor(
 
     // ---------------------------------------------------------------- analysis
 
-    suspend fun analyze(url: String): Result<MediaInfo> = withContext(Dispatchers.IO) {
+    private val analysisCache = object : LinkedHashMap<String, Pair<Long, MediaInfo>>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, MediaInfo>>?) = size > 24
+    }
+
+    /** Starts analysing in the background so a later tap is instant. */
+    suspend fun prefetch(url: String) {
+        if (cachedInfo(url) == null) analyze(url)
+    }
+
+    private fun cachedInfo(url: String): MediaInfo? = synchronized(analysisCache) {
+        analysisCache[url]?.takeIf { System.currentTimeMillis() - it.first < 10 * 60 * 1000 }?.second
+    }
+
+    suspend fun analyze(url: String): Result<MediaInfo> {
+        cachedInfo(url)?.let { return Result.success(it) }
+        return analyzeUncached(url).onSuccess { info ->
+            synchronized(analysisCache) { analysisCache[url] = System.currentTimeMillis() to info }
+        }
+    }
+
+    private suspend fun analyzeUncached(url: String): Result<MediaInfo> = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()
             val request = YoutubeDLRequest(url)
