@@ -75,3 +75,10 @@ data class BrowseHistoryEntity(
     val title: String = "",
     val at: Long = System.currentTimeMillis()
 )
+
+@Entity(tableName = "bookmarks")
+data class BookmarkEntity(
+    @PrimaryKey val url: String,
+    val title: String = "",
+    val at: Long = System.currentTimeMillis()
+)

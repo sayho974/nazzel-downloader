@@ -28,6 +28,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -214,6 +215,89 @@ fun HomeScreen(
                     Spacer(Modifier.width(8.dp))
                     Button(onClick = viewModel::search, enabled = !state.searching) {
                         Text(if (state.searching) "..." else "بحث")
+                    }
+                }
+            }
+
+            if (state.suggestions.isNotEmpty()) {
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        state.suggestions.forEach { suggestion ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel.setSearchQuery(suggestion)
+                                        viewModel.search()
+                                    }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Filled.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    suggestion,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                LazyRow(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = state.searchSort == "RELEVANCE",
+                            onClick = { viewModel.setSearchSort("RELEVANCE") },
+                            label = { Text("الأكثر صلة") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.searchSort == "DATE",
+                            onClick = { viewModel.setSearchSort("DATE") },
+                            label = { Text("الأحدث") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.searchDuration == "ALL",
+                            onClick = { viewModel.setSearchDuration("ALL") },
+                            label = { Text("كل المدد") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.searchDuration == "SHORT",
+                            onClick = { viewModel.setSearchDuration("SHORT") },
+                            label = { Text("أقل من 4 د") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.searchDuration == "MEDIUM",
+                            onClick = { viewModel.setSearchDuration("MEDIUM") },
+                            label = { Text("4-20 د") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = state.searchDuration == "LONG",
+                            onClick = { viewModel.setSearchDuration("LONG") },
+                            label = { Text("أكثر من 20 د") }
+                        )
                     }
                 }
             }

@@ -9,6 +9,8 @@ import com.sayho.sayload.data.FormatOption
 import com.sayho.sayload.data.MediaInfo
 import com.sayho.sayload.data.PlaylistEntry
 import com.sayho.sayload.data.db.DownloadDao
+import com.sayho.sayload.data.db.BookmarkEntity
+import com.sayho.sayload.data.db.BrowseHistoryEntity
 import com.sayho.sayload.data.db.DownloadEntity
 import com.sayho.sayload.data.db.HistoryDao
 import com.sayho.sayload.data.db.SearchHistoryEntity
@@ -16,6 +18,8 @@ import com.sayho.sayload.download.DownloadQueue
 import com.sayho.sayload.download.DownloadService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,7 +42,10 @@ data class HomeUiState(
     val busy: Boolean = false,
     val searchQuery: String = "",
     val searching: Boolean = false,
-    val searchResults: List<PlaylistEntry> = emptyList()
+    val searchResults: List<PlaylistEntry> = emptyList(),
+    val suggestions: List<String> = emptyList(),
+    val searchSort: String = "RELEVANCE",
+    val searchDuration: String = "ALL"
 )
 
 @HiltViewModel
@@ -58,6 +65,34 @@ class HomeViewModel @Inject constructor(
 
     val searches = historyDao.observeSearch()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val bookmarks: StateFlow<List<BookmarkEntity>> = historyDao.observeBookmarks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val browseHistory: StateFlow<List<BrowseHistoryEntity>> = historyDao.observeBrowse()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun recordBrowse(url: String, title: String) {
+        if (!url.startsWith("http")) return
+        viewModelScope.launch {
+            historyDao.removeBrowseByUrl(url)
+            historyDao.addBrowse(BrowseHistoryEntity(url = url, title = title.ifBlank { url }))
+        }
+    }
+
+    fun toggleBookmark(url: String, title: String) {
+        if (!url.startsWith("http")) return
+        viewModelScope.launch {
+            if (historyDao.findBookmark(url) != null) historyDao.removeBookmark(url)
+            else historyDao.addBookmark(BookmarkEntity(url = url, title = title.ifBlank { url }))
+        }
+    }
+
+    fun removeBookmark(url: String) = viewModelScope.launch { historyDao.removeBookmark(url) }
+
+    fun removeBrowse(url: String) = viewModelScope.launch { historyDao.removeBrowseByUrl(url) }
+
+    fun clearBrowse() = viewModelScope.launch { historyDao.clearBrowse() }
 
     init {
         queue.start()
@@ -89,17 +124,41 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun setSearchQuery(value: String) = _state.update { it.copy(searchQuery = value) }
+    private var suggestJob: Job? = null
+
+    fun setSearchQuery(value: String) {
+        _state.update { it.copy(searchQuery = value) }
+        suggestJob?.cancel()
+        if (value.length < 2) {
+            _state.update { it.copy(suggestions = emptyList()) }
+            return
+        }
+        suggestJob = viewModelScope.launch {
+            delay(280)
+            val items = engine.suggestions(value)
+            _state.update { it.copy(suggestions = items.take(8)) }
+        }
+    }
+
+    fun setSearchSort(sort: String) {
+        _state.update { it.copy(searchSort = sort) }
+        if (_state.value.searchResults.isNotEmpty()) search()
+    }
+
+    fun setSearchDuration(duration: String) {
+        _state.update { it.copy(searchDuration = duration) }
+        if (_state.value.searchResults.isNotEmpty()) search()
+    }
 
     fun search() {
         val query = _state.value.searchQuery.trim()
         if (query.isBlank()) return
-        _state.update { it.copy(searching = true, error = null, searchResults = emptyList()) }
+        _state.update { it.copy(searching = true, error = null, searchResults = emptyList(), suggestions = emptyList()) }
         viewModelScope.launch {
             historyDao.addSearch(SearchHistoryEntity(query))
-            engine.analyzePlaylist("ytsearch20:$query")
-                .onSuccess { playlist ->
-                    _state.update { it.copy(searching = false, searchResults = playlist.entries) }
+            engine.search(query, _state.value.searchSort, _state.value.searchDuration)
+                .onSuccess { entries ->
+                    _state.update { it.copy(searching = false, searchResults = entries) }
                 }
                 .onFailure { t ->
                     _state.update { it.copy(searching = false, error = t.message ?: "تعذّر البحث") }
@@ -107,7 +166,7 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun clearSearch() = _state.update { it.copy(searchResults = emptyList(), searchQuery = "") }
+    fun clearSearch() = _state.update { it.copy(searchResults = emptyList(), searchQuery = "", suggestions = emptyList()) }
 
     fun removeSearch(query: String) = viewModelScope.launch { historyDao.removeSearch(query) }
 

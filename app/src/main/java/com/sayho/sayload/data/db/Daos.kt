@@ -102,4 +102,19 @@ interface HistoryDao {
 
     @Query("DELETE FROM browse_history")
     suspend fun clearBrowse()
+
+    @Query("DELETE FROM browse_history WHERE url = :url")
+    suspend fun removeBrowseByUrl(url: String)
+
+    @Query("SELECT * FROM bookmarks ORDER BY at DESC")
+    fun observeBookmarks(): Flow<List<BookmarkEntity>>
+
+    @Query("SELECT * FROM bookmarks WHERE url = :url")
+    suspend fun findBookmark(url: String): BookmarkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addBookmark(item: BookmarkEntity)
+
+    @Query("DELETE FROM bookmarks WHERE url = :url")
+    suspend fun removeBookmark(url: String)
 }

@@ -16,7 +16,8 @@ import javax.inject.Singleton
  */
 @Singleton
 class DownloadEngine @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val okHttpClient: okhttp3.OkHttpClient
 ) {
 
     companion object {
@@ -66,6 +67,51 @@ class DownloadEngine @Inject constructor(
             parseMedia(url, JSONObject(json))
         }.recoverCatching { throw IllegalStateException(arabicError(it))
         }
+    }
+
+    /** YouTube search: real results, sorted by relevance or upload date, with a real duration filter. */
+    suspend fun search(
+        query: String,
+        sort: String = "RELEVANCE",
+        duration: String = "ALL",
+        limit: Int = 20
+    ): Result<List<PlaylistEntry>> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureInitialized()
+            val prefix = if (sort == "DATE") "ytsearchdate" else "ytsearch"
+            val fetchCount = if (duration == "ALL") limit else limit * 2
+            val target = "$prefix$fetchCount:$query"
+            val request = YoutubeDLRequest(target)
+                .addOption("--dump-single-json")
+                .addOption("--no-warnings")
+                .addOption("--no-cache-dir")
+                .addOption("--flat-playlist")
+            val response = YoutubeDL.getInstance().execute(request, null, null)
+            val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+                ?: throw IllegalStateException("لم يرجع المحرك أي نتائج")
+            val all = parsePlaylist(target, JSONObject(json)).entries
+            val filtered = when (duration) {
+                "SHORT" -> all.filter { it.durationSec in 1..239 }
+                "MEDIUM" -> all.filter { it.durationSec in 240..1200 }
+                "LONG" -> all.filter { it.durationSec > 1200 }
+                else -> all
+            }
+            filtered.take(limit)
+        }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+    }
+
+    /** Search suggestions from YouTube's public suggestion endpoint. */
+    suspend fun suggestions(query: String): List<String> = withContext(Dispatchers.IO) {
+        if (query.isBlank()) return@withContext emptyList()
+        runCatching {
+            val url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=ar&q=" +
+                java.net.URLEncoder.encode(query, "UTF-8")
+            val request = okhttp3.Request.Builder().url(url).build()
+            val body = okHttpClient.newCall(request).execute().use { it.body?.string() ?: "" }
+            val array = JSONArray(body)
+            val items = array.optJSONArray(1) ?: return@runCatching emptyList<String>()
+            (0 until items.length()).mapNotNull { items.optString(it).takeIf { v -> v.isNotBlank() } }
+        }.getOrDefault(emptyList())
     }
 
     suspend fun analyzePlaylist(url: String): Result<PlaylistInfo> = withContext(Dispatchers.IO) {

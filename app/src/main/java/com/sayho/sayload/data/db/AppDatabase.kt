@@ -8,9 +8,10 @@ import androidx.room.RoomDatabase
         DownloadEntity::class,
         LibraryItemEntity::class,
         SearchHistoryEntity::class,
-        BrowseHistoryEntity::class
+        BrowseHistoryEntity::class,
+        BookmarkEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

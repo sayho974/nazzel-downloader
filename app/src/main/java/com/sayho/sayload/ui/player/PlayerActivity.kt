@@ -1,7 +1,10 @@
 package com.sayho.sayload.ui.player
 
+import android.app.PictureInPictureParams
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -70,15 +74,43 @@ class PlayerActivity : ComponentActivity() {
                 PlayerUi(
                     title = title,
                     player = player,
-                    onBack = { finish() }
+                    onBack = { finish() },
+                    onPip = { enterPip() }
                 )
             }
         }
     }
 
+    private fun enterPip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+                .build()
+            runCatching { enterPictureInPictureMode(params) }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            player?.isPlaying == true &&
+            !isInPictureInPictureMode
+        ) {
+            enterPip()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (!isInPictureInPictureMode) player?.playWhenReady = true
+    }
+
     override fun onStop() {
         super.onStop()
-        player?.pause()
+        if (!isInPictureInPictureMode) player?.pause()
     }
 
     override fun onDestroy() {
@@ -89,7 +121,7 @@ class PlayerActivity : ComponentActivity() {
 }
 
 @Composable
-private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit) {
+private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit, onPip: () -> Unit) {
     var isPlaying by remember { mutableStateOf(player?.isPlaying ?: false) }
     var position by remember { mutableFloatStateOf(0f) }
     var duration by remember { mutableFloatStateOf(1f) }
@@ -119,6 +151,9 @@ private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "رجوع") }
+            IconButton(onClick = onPip) {
+                Icon(Icons.Filled.PictureInPictureAlt, contentDescription = "نافذة عائمة")
+            }
             Text(
                 title,
                 maxLines = 2,

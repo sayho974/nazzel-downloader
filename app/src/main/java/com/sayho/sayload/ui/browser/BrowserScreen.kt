@@ -7,6 +7,7 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -24,6 +27,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -33,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -66,6 +73,21 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
     var reloadKey by remember { mutableStateOf(0) }
     val webViews = remember { mutableMapOf<String, WebView>() }
     var currentUrl by remember { mutableStateOf("https://m.youtube.com") }
+    var pageTitle by remember { mutableStateOf("") }
+    var showPanel by remember { mutableStateOf(false) }
+    var panelTab by remember { mutableStateOf(0) }
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
+    val history by viewModel.browseHistory.collectAsStateWithLifecycle()
+    val isBookmarked = bookmarks.any { it.url == currentUrl }
+
+    fun openUrl(raw: String) {
+        var target = raw.trim()
+        if (!target.startsWith("http")) target = "https://$target"
+        webViews[activeId]?.loadUrl(target)
+        address = target
+        currentUrl = target
+        showPanel = false
+    }
 
     fun newTab(url: String) {
         val id = "t${System.currentTimeMillis()}"
@@ -98,12 +120,18 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 singleLine = true,
                 placeholder = { Text("عنوان الموقع أو رابط") }
             )
-            IconButton(onClick = {
-                var target = address.trim()
-                if (!target.startsWith("http")) target = "https://$target"
-                webViews[activeId]?.loadUrl(target)
-                currentUrl = target
-            }) { Icon(Icons.Filled.Refresh, contentDescription = "انتقال") }
+            IconButton(onClick = { openUrl(address) }) {
+                Icon(Icons.Filled.Refresh, contentDescription = "انتقال")
+            }
+            IconButton(onClick = { viewModel.toggleBookmark(currentUrl, pageTitle) }) {
+                Icon(
+                    if (isBookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = "حفظ في المفضلة"
+                )
+            }
+            IconButton(onClick = { showPanel = true }) {
+                Icon(Icons.Outlined.History, contentDescription = "السجل والمفضلة")
+            }
         }
 
         LazyRow(
@@ -172,6 +200,8 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                         url?.let {
                                             currentUrl = it
                                             address = it
+                                            pageTitle = view?.title ?: it
+                                            viewModel.recordBrowse(it, view?.title ?: it)
                                             val index = tabs.indexOfFirst { tab -> tab.id == activeId }
                                             if (index >= 0) {
                                                 tabs[index] = tabs[index].copy(
@@ -217,6 +247,125 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
         onDispose {
             webViews.values.forEach { it.destroy() }
             webViews.clear()
+        }
+    }
+
+    if (showPanel) {
+        ModalBottomSheet(onDismissRequest = { showPanel = false }) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { panelTab = 0 }) {
+                        Text(
+                            "سجل التصفح",
+                            color = if (panelTab == 0) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { panelTab = 1 }) {
+                        Text(
+                            "المفضلة",
+                            color = if (panelTab == 1) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (panelTab == 0 && history.isNotEmpty()) {
+                        TextButton(onClick = viewModel::clearBrowse) { Text("مسح الكل") }
+                    }
+                }
+                if (panelTab == 0) {
+                    if (history.isEmpty()) {
+                        Text(
+                            "لا يوجد سجل تصفح بعد",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.height(420.dp)) {
+                            items(history, key = { it.id }) { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { openUrl(item.url) }
+                                            .padding(vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            item.title.ifBlank { item.url },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            item.url,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.removeBrowse(item.url) }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "حذف")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (bookmarks.isEmpty()) {
+                        Text(
+                            "لا توجد صفحات محفوظة بعد",
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.height(420.dp)) {
+                            items(bookmarks, key = { it.url }) { item ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { openUrl(item.url) }
+                                            .padding(vertical = 8.dp)
+                                    ) {
+                                        Text(
+                                            item.title.ifBlank { item.url },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        Text(
+                                            item.url,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    IconButton(onClick = { viewModel.removeBookmark(item.url) }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "حذف")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
