@@ -12,3 +12,7 @@
 
 # Room / Hilt generated code is handled by their own rules
 -keepclassmembers class * extends androidx.room.RoomDatabase { <init>(); }
+
+# keep readable stack traces for the in-app diagnostics log
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
