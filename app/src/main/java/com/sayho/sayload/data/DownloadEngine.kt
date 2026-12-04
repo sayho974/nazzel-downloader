@@ -607,7 +607,20 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         } else null
         if (response == null) {
             response = try { exec(build(false)) } catch (t: Throwable) {
-                if (looksOutdated(t) && retryAfterUpdate()) exec(build(false)) else throw t
+                EngineLog.add("download", "attempt 1 failed: " + (t.message ?: t.javaClass.simpleName).take(500))
+                try {
+                    if (looksOutdated(t) && retryAfterUpdate()) exec(build(false)) else throw t
+                } catch (t2: Throwable) {
+                    // last resort: relaxed format plus alternate YouTube clients
+                    EngineLog.add("download", "attempt 2 failed: " + (t2.message ?: t2.javaClass.simpleName).take(500))
+                    val fb = build(false)
+                    fb.addOption("--extractor-args", "youtube:player_client=tv,ios,web")
+                    fb.addOption("-f", if (isAudio) "ba/b" else "bv*+ba/b")
+                    try { exec(fb) } catch (t3: Throwable) {
+                        EngineLog.add("download", "fallback failed: " + (t3.message ?: t3.javaClass.simpleName).take(500))
+                        throw t3
+                    }
+                }
             }
         }
         if (response.exitCode != 0 && response.out.isBlank()) {
