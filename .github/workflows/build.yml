@@ -46,13 +46,16 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/release/*.apk out/Nazzel.apk
+          ls -l app/build/outputs/apk/release/
+          cp app/build/outputs/apk/release/app-universal-release.apk out/SayLoad.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk out/SayLoad-arm64.apk
+          cp app/build/outputs/apk/release/app-armeabi-v7a-release.apk out/SayLoad-arm32.apk
           ls -l out
 
       - uses: actions/upload-artifact@v4
         with:
           name: Nazzel-apk
-          path: out/Nazzel.apk
+          path: out/*.apk
 
       - name: Publish to Releases
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
@@ -61,7 +64,7 @@ jobs:
         run: |
           TAG="latest"
           gh release delete "$TAG" --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
-          gh release create "$TAG" out/Nazzel.apk --repo "$GITHUB_REPOSITORY" \
-            --title "نزّل — أحدث إصدار" \
+          gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
+            --title "SayLoad — أحدث إصدار" \
             --notes "APK موقّع، مبني تلقائياً من الفرع main. Commit: $GITHUB_SHA" \
             --target "$GITHUB_SHA"
