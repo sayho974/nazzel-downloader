@@ -146,6 +146,7 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
                     onOpenLog = { navController.navigate("log") }
                 )
             }
+            composable("sites") { com.sayho.sayload.ui.home.SitesScreen(navController) }
             composable("log") { com.sayho.sayload.ui.log.LogScreen() }
             composable("about") { AboutScreen() }
             composable(
