@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -52,7 +53,10 @@ import com.sayho.sayload.ui.components.Thumbnail
 import com.sayho.sayload.ui.player.PlayerActivity
 
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
+fun LibraryScreen(
+    onOpenMusic: () -> Unit = {},
+    viewModel: LibraryViewModel = hiltViewModel()
+) {
     val items by viewModel.items.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val query by viewModel.queryFlow.collectAsStateWithLifecycle()
@@ -81,6 +85,9 @@ fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
                 placeholder = { Text("ابحث في مكتبتك") },
                 singleLine = true
             )
+            IconButton(onClick = onOpenMusic) {
+                Icon(Icons.Filled.QueueMusic, contentDescription = "مشغل الموسيقى")
+            }
             IconButton(onClick = {
                 if (unlocked) viewModel.lock()
                 else if (settings.pinHash.isBlank()) viewModel.unlock()
@@ -127,14 +134,8 @@ fun LibraryScreen(viewModel: LibraryViewModel = hiltViewModel()) {
                 items(items, key = { it.id }) { item ->
                     LibraryCard(
                         item = item,
-                        onPlay = {
-                            val intent = android.content.Intent(context, PlayerActivity::class.java)
-                                .putExtra("uri", item.uri)
-                                .putExtra("title", item.title)
-                                .putExtra("mime", item.mimeType)
-                            context.startActivity(intent)
-                        },
-                        onShare = { context.startActivity(android.content.Intent.createChooser(viewModel.shareIntent(item), "مشاركة")) },
+                        onPlay = { viewModel.play(item) },
+                        onShare = { viewModel.share(item) },
                         onRename = {
                             renameTarget = item
                             renameValue = item.title

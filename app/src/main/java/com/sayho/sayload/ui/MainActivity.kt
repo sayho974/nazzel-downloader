@@ -39,6 +39,7 @@ import com.sayho.sayload.ui.browser.BrowserScreen
 import com.sayho.sayload.ui.downloads.DownloadsScreen
 import com.sayho.sayload.ui.home.HomeScreen
 import com.sayho.sayload.ui.library.LibraryScreen
+import com.sayho.sayload.ui.music.MusicScreen
 import com.sayho.sayload.ui.playlist.PlaylistScreen
 import com.sayho.sayload.ui.settings.SettingsScreen
 import com.sayho.sayload.ui.theme.NazzelTheme
@@ -122,7 +123,8 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
             composable("home") { HomeScreen(navController = navController) }
             composable("browser") { BrowserScreen() }
             composable("downloads") { DownloadsScreen() }
-            composable("library") { LibraryScreen() }
+            composable("library") { LibraryScreen(onOpenMusic = { navController.navigate("music") }) }
+            composable("music") { MusicScreen() }
             composable("settings") { SettingsScreen(settings = settings) }
             composable(
                 route = "playlist?url={url}",

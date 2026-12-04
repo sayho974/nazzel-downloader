@@ -1,0 +1,160 @@
+package com.sayho.sayload.ui.music
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.sayho.sayload.data.db.LibraryDao
+import com.sayho.sayload.data.db.LibraryItemEntity
+import com.sayho.sayload.player.PlaybackService
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class MusicUiState(
+    val connected: Boolean = false,
+    val playing: Boolean = false,
+    val currentTitle: String = "",
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val shuffle: Boolean = false,
+    val repeatMode: Int = Player.REPEAT_MODE_OFF,
+    val queueSize: Int = 0,
+    val sleepMinutesLeft: Int = 0
+)
+
+@HiltViewModel
+class MusicViewModel @Inject constructor(
+    libraryDao: LibraryDao,
+    @ApplicationContext private val context: Context
+) : ViewModel() {
+
+    val tracks: StateFlow<List<LibraryItemEntity>> = libraryDao.observeAll()
+        .map { list -> list.filter { !it.isPrivate && (it.kind == "AUDIO" || it.mimeType.startsWith("audio")) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _state = MutableStateFlow(MusicUiState())
+    val state: StateFlow<MusicUiState> = _state.asStateFlow()
+
+    private var controller: MediaController? = null
+    private var sleepJob: Job? = null
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) {
+            sync(player)
+        }
+    }
+
+    init {
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        future.addListener({
+            runCatching {
+                controller = future.get().also { it.addListener(listener) }
+                _state.update { it.copy(connected = true) }
+                sync(controller!!)
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    private fun sync(player: Player) {
+        _state.update {
+            it.copy(
+                playing = player.isPlaying,
+                currentTitle = player.currentMediaItem?.mediaMetadata?.title?.toString()
+                    ?: player.currentMediaItem?.mediaId?.substringAfterLast('/') ?: "",
+                positionMs = player.currentPosition.coerceAtLeast(0),
+                durationMs = player.duration.coerceAtLeast(0),
+                shuffle = player.shuffleModeEnabled,
+                repeatMode = player.repeatMode,
+                queueSize = player.mediaItemCount
+            )
+        }
+    }
+
+    fun playFrom(list: List<LibraryItemEntity>, startIndex: Int) {
+        val c = controller ?: return
+        val items = list.map { entity ->
+            MediaItem.Builder()
+                .setUri(entity.uri)
+                .setMediaId(entity.uri)
+                .setMediaMetadata(
+                    androidx.media3.common.MediaMetadata.Builder()
+                        .setTitle(entity.title)
+                        .build()
+                )
+                .build()
+        }
+        if (items.isEmpty()) return
+        c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0)
+        c.prepare()
+        c.play()
+    }
+
+    fun toggle() {
+        val c = controller ?: return
+        if (c.isPlaying) c.pause() else {
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            c.play()
+        }
+    }
+
+    fun next() = controller?.seekToNextMediaItem()
+    fun previous() = controller?.seekToPreviousMediaItem()
+    fun seekTo(ms: Long) = controller?.seekTo(ms)
+
+    fun toggleShuffle() {
+        val c = controller ?: return
+        c.shuffleModeEnabled = !c.shuffleModeEnabled
+    }
+
+    fun cycleRepeat() {
+        val c = controller ?: return
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun startSleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        if (minutes <= 0) {
+            _state.update { it.copy(sleepMinutesLeft = 0) }
+            return
+        }
+        sleepJob = viewModelScope.launch {
+            var left = minutes
+            _state.update { it.copy(sleepMinutesLeft = left) }
+            while (left > 0) {
+                delay(60_000)
+                left -= 1
+                _state.update { it.copy(sleepMinutesLeft = left) }
+            }
+            controller?.pause()
+        }
+    }
+
+    override fun onCleared() {
+        sleepJob?.cancel()
+        controller?.removeListener(listener)
+        controller?.release()
+        controller = null
+        super.onCleared()
+    }
+}

@@ -10,6 +10,7 @@ import com.sayho.sayload.data.LibraryRepository
 import com.sayho.sayload.data.Settings
 import com.sayho.sayload.data.SettingsRepository
 import com.sayho.sayload.data.db.LibraryItemEntity
+import com.sayho.sayload.ui.player.PlayerActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,6 +104,25 @@ class LibraryViewModel @Inject constructor(
             type = item.mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    fun play(item: LibraryItemEntity) = viewModelScope.launch {
+        val path = repo.playable(item)
+        val intent = Intent(context, PlayerActivity::class.java)
+            .putExtra("uri", path)
+            .putExtra("title", item.title)
+            .putExtra("mime", item.mimeType)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
+
+    fun share(item: LibraryItemEntity) = viewModelScope.launch {
+        val path = repo.playable(item)
+        val resolved = if (item.uri == path) item else item.copy(uri = path)
+        val intent = shareIntent(resolved).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "مشاركة").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 

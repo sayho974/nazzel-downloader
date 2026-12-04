@@ -22,7 +22,8 @@ import javax.inject.Singleton
 class LibraryRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val libraryDao: LibraryDao,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val vaultCrypto: VaultCrypto
 ) {
     fun observeAll(): Flow<List<LibraryItemEntity>> = libraryDao.observeAll()
 
@@ -47,8 +48,8 @@ class LibraryRepository @Inject constructor(
 
         if (isPrivate) {
             val dir = File(context.filesDir, "vault").apply { mkdirs() }
-            val dest = FileNamer.uniqueFile(dir, safeTitle, ext)
-            tempFile.copyTo(dest, overwrite = true)
+            val dest = FileNamer.uniqueFile(dir, safeTitle, "$ext.enc")
+            vaultCrypto.encrypt(tempFile, dest)
             tempFile.delete()
             val item = LibraryItemEntity(
                 title = safeTitle,
@@ -149,8 +150,13 @@ class LibraryRepository @Inject constructor(
     }
 
     suspend fun rename(item: LibraryItemEntity, newTitle: String) = withContext(Dispatchers.IO) {
-        val ext = item.uri.substringAfterLast('.', "")
-        val newName = if (ext.isBlank()) newTitle else "$newTitle.$ext"
+        val rawExt = item.uri.substringAfterLast('.', "")
+        val ext = if (rawExt == "enc") item.uri.substringBeforeLast('.').substringAfterLast('.', "") else rawExt
+        val newName = when {
+            item.isPrivate && ext.isNotBlank() -> "$newTitle.$ext.enc"
+            ext.isBlank() -> newTitle
+            else -> "$newTitle.$ext"
+        }
         runCatching {
             if (item.uri.startsWith("content://")) {
                 val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
@@ -167,16 +173,19 @@ class LibraryRepository @Inject constructor(
     suspend fun moveToPrivate(item: LibraryItemEntity): Boolean = withContext(Dispatchers.IO) {
         if (item.isPrivate) return@withContext true
         val dir = File(context.filesDir, "vault").apply { mkdirs() }
-        val ext = item.uri.substringAfterLast('.', "mp4")
-        val dest = FileNamer.uniqueFile(dir, item.title, ext)
+        val ext = item.uri.substringAfterLast('.', "mp4").removeSuffix(".enc")
+        val dest = FileNamer.uniqueFile(dir, item.title, "$ext.enc")
+        val plain = File(context.cacheDir, "vault-tmp-${System.currentTimeMillis()}.$ext")
         val ok = runCatching {
             if (item.uri.startsWith("content://")) {
                 context.contentResolver.openInputStream(Uri.parse(item.uri))?.use { input ->
-                    dest.outputStream().use { input.copyTo(it) }
+                    plain.outputStream().use { input.copyTo(it) }
                 } ?: return@runCatching false
             } else {
-                File(item.uri).copyTo(dest, overwrite = true)
+                File(item.uri).copyTo(plain, overwrite = true)
             }
+            vaultCrypto.encrypt(plain, dest)
+            plain.delete()
             true
         }.getOrDefault(false)
         if (ok) {
@@ -187,6 +196,22 @@ class LibraryRepository @Inject constructor(
             libraryDao.update(item.copy(uri = dest.absolutePath, isPrivate = true))
         }
         ok
+    }
+
+    /**
+     * Returns a readable path for the player or a share intent. Private items are decrypted
+     * into the app cache first; the plain copy is removed the next time this is called.
+     */
+    suspend fun playable(item: LibraryItemEntity): String = withContext(Dispatchers.IO) {
+        if (!item.isPrivate || item.uri.startsWith("content://")) return@withContext item.uri
+        val src = File(item.uri)
+        if (!src.exists() || !vaultCrypto.isEncrypted(src)) return@withContext item.uri
+        val dir = File(context.cacheDir, "vault-play").apply { mkdirs() }
+        dir.listFiles()?.forEach { stale -> if (stale.lastModified() < System.currentTimeMillis() - 3_600_000) stale.delete() }
+        val ext = src.name.substringAfterLast('.', "mp4").removeSuffix(".enc")
+        val dest = File(dir, "v${item.id}_${FileNamer.sanitize(item.title)}.$ext")
+        if (!dest.exists() || dest.length() == 0L) vaultCrypto.decrypt(src, dest)
+        dest.absolutePath
     }
 
     suspend fun setPrivate(item: LibraryItemEntity, value: Boolean) = withContext(Dispatchers.IO) {
