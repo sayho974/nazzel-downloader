@@ -104,6 +104,16 @@ fun LazyListScope.searchHub(
     recentSearches: List<String>,
     navController: NavController
 ) {
+    if (!state.resultsMode) {
+        item {
+            androidx.compose.foundation.layout.Column(
+                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("SayLoad", color = SayOrange, fontWeight = FontWeight.Black, style = MaterialTheme.typography.displaySmall)
+            }
+        }
+    }
     // ---- search bar
     item {
         OutlinedTextField(
@@ -260,12 +270,21 @@ fun LazyListScope.searchHub(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 siteShortcuts.forEach { site ->
-                    SiteIcon(site.name, site.color, site.name.take(1)) {
-                        BrowserBus.open(site.url)
-                        navController.navigate("browser")
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clickable {
+                                BrowserBus.open(site.url)
+                                navController.navigate("browser")
+                            }
+                            .padding(horizontal = 6.dp)
+                    ) {
+                        com.sayho.sayload.ui.components.BrandIcon(site.url, 52.dp)
+                        Spacer(Modifier.height(4.dp))
+                        Text(site.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                SiteIcon(Tr.t("عرض الكل"), SayOrange, null) { navController.navigate("browser") }
+                SiteIcon(Tr.t("عرض الكل"), SayOrange, null) { navController.navigate("sites") }
             }
         }
         item { Spacer(Modifier.height(8.dp)) }
