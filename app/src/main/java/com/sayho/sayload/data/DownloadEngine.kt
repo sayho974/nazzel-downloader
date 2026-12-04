@@ -63,6 +63,7 @@ class DownloadEngine @Inject constructor(
                 .addOption("--no-warnings")
                 .addOption("--no-cache-dir")
                 .addOption("--flat-playlist")
+            if (start > 1) request.addOption("--playlist-start", start)
             val response = YoutubeDL.getInstance().execute(request, null, null)
             val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
                 ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
@@ -76,7 +77,8 @@ class DownloadEngine @Inject constructor(
         query: String,
         sort: String = "RELEVANCE",
         duration: String = "ALL",
-        limit: Int = 20
+        limit: Int = 20,
+        start: Int = 1
     ): Result<List<PlaylistEntry>> = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()

@@ -372,6 +372,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
                         onClick = { viewModel.openEntry(entry) }
                     )
                 }
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        TextButton(onClick = viewModel::loadMore, enabled = !state.searching) {
+                            Text(if (state.searching) Tr.t("جارٍ التحليل...") else Tr.t("المزيد"))
+                        }
+                    }
+                }
             }
             }
 

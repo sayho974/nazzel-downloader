@@ -111,6 +111,7 @@ object Tr {
         "المساحة غير كافية. حرّر مساحة ثم أعد المحاولة." to "Not enough space. Free some space and try again.",
         "المساعدة السريعة" to "Quick help",
         "المظهر" to "Appearance",
+        "المزيد" to "More",
         "شوهد مؤخراً" to "Recently watched",
         "إظهار ما شوهد مؤخراً" to "Show recently watched",
         "قائمة جديدة" to "New playlist",

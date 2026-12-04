@@ -213,6 +213,22 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun loadMore() {
+        val current = _state.value
+        val query = current.searchQuery.trim()
+        if (query.isBlank() || current.searching) return
+        _state.update { it.copy(searching = true) }
+        viewModelScope.launch {
+            engine.search(query, current.searchSort, current.searchDuration, start = current.searchResults.size + 1)
+                .onSuccess { entries ->
+                    _state.update { it.copy(searching = false, searchResults = it.searchResults + entries) }
+                }
+                .onFailure { t ->
+                    _state.update { it.copy(searching = false, message = t.message) }
+                }
+        }
+    }
+
     fun clearSearch() = _state.update { it.copy(searchResults = emptyList(), searchQuery = "", suggestions = emptyList()) }
 
     fun removeSearch(query: String) = viewModelScope.launch { historyDao.removeSearch(query) }
