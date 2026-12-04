@@ -374,19 +374,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
                                     navController.navigate("browser")
                                 }
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(52.dp)
-                                    .background(platform.color.copy(alpha = 0.18f), RoundedCornerShape(16.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    Tr.t(platform.name).take(1),
-                                    color = platform.color,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
+                            com.sayho.sayload.ui.components.BrandIcon(platform.url, 52.dp)
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 Tr.t(platform.name),
