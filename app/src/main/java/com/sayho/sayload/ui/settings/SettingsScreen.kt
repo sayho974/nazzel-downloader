@@ -46,6 +46,7 @@ import com.sayho.sayload.data.ThemeMode
 fun SettingsScreen(
     settings: Settings,
     onOpenAbout: () -> Unit = {},
+    onOpenLog: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val engineVersion by viewModel.engineVersion.collectAsStateWithLifecycle()
@@ -288,6 +289,11 @@ fun SettingsScreen(
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         ) { Text(Tr.t("استثناء التطبيق من توفير البطارية")) }
+
+        OutlinedButton(
+            onClick = onOpenLog,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        ) { Text(Tr.t("سجل التشخيص والاختبار")) }
 
         OutlinedButton(
             onClick = onOpenAbout,
