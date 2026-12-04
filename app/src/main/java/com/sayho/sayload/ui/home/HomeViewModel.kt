@@ -109,6 +109,13 @@ class HomeViewModel @Inject constructor(
 
     fun clearSearch() = _state.update { it.copy(searchResults = emptyList(), searchQuery = "") }
 
+    fun removeSearch(query: String) = viewModelScope.launch { historyDao.removeSearch(query) }
+
+    fun useClipboardUrl(url: String) {
+        _state.update { it.copy(url = url) }
+        analyze()
+    }
+
     fun download(format: FormatOption, options: DownloadOptions) {
         val info = _state.value.info ?: return
         _state.update { it.copy(busy = true) }

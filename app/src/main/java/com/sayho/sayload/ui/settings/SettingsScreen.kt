@@ -74,7 +74,11 @@ fun SettingsScreen(
             selected = settings.defaultVideoQuality
         ) { viewModel.setVideoQuality(it) }
         ChipRow(
-            options = listOf("mp3", "m4a", "opus"),
+            options = listOf("mp4", "webm", "mkv"),
+            selected = settings.videoContainer
+        ) { viewModel.setVideoContainer(it) }
+        ChipRow(
+            options = listOf("mp3", "m4a", "aac", "opus", "ogg", "wav"),
             selected = settings.defaultAudioFormat
         ) { viewModel.setAudioFormat(it) }
         ChipRow(

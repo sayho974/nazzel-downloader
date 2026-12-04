@@ -347,6 +347,7 @@ class DownloadQueue @Inject constructor(
                     audioFormat = task.audioFormat,
                     audioBitrate = task.qualityLabel.filter { it.isDigit() }.takeLast(3).toIntOrNull() ?: 192,
                     speedLimitKbps = currentSettings.speedLimitKbps,
+                    videoContainer = currentSettings.videoContainer,
                     subtitleLang = if (currentSettings.downloadSubtitles) currentSettings.subtitleLang else null,
                     mergeSubtitles = currentSettings.downloadSubtitles,
                     tempDir = tempDir,

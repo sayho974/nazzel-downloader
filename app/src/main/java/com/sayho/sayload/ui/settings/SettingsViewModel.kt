@@ -69,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     fun setSubtitles(value: Boolean) = viewModelScope.launch { repository.setDownloadSubtitles(value) }
     fun setSubtitleLang(value: String) = viewModelScope.launch { repository.setSubtitleLang(value) }
     fun setAutoUpdate(value: Boolean) = viewModelScope.launch { repository.setAutoUpdateEngine(value) }
+    fun setVideoContainer(value: String) = viewModelScope.launch { repository.setVideoContainer(value) }
 
     fun setAppLock(value: Boolean) = viewModelScope.launch {
         repository.setAppLock(value)

@@ -157,8 +157,13 @@ class DownloadEngine @Inject constructor(
             Triple("MP3 320", "mp3", 320),
             Triple("MP3 192", "mp3", 192),
             Triple("MP3 128", "mp3", 128),
+            Triple("MP3 96", "mp3", 96),
+            Triple("M4A 256", "m4a", 256),
             Triple("M4A 192", "m4a", 192),
-            Triple("OPUS 160", "opus", 160)
+            Triple("AAC 192", "aac", 192),
+            Triple("OPUS 160", "opus", 160),
+            Triple("OGG 192", "ogg", 192),
+            Triple("WAV", "wav", 0)
         )
         audioPresets.forEach { (label, fmt, bitrate) ->
             formats += FormatOption(
@@ -274,6 +279,7 @@ class DownloadEngine @Inject constructor(
         audioFormat: String?,
         audioBitrate: Int,
         speedLimitKbps: Int,
+        videoContainer: String = "mp4",
         subtitleLang: String?,
         mergeSubtitles: Boolean,
         tempDir: File,
@@ -300,8 +306,12 @@ class DownloadEngine @Inject constructor(
             request.addOption("--embed-thumbnail")
             request.addOption("--embed-metadata")
         } else {
-            request.addOption("--merge-output-format", "mp4")
+            request.addOption("--merge-output-format", videoContainer)
+            if (videoContainer != "mp4") request.addOption("--remux-video", videoContainer)
         }
+
+        // multi-connection download of DASH/HLS fragments where the server allows it
+        request.addOption("--concurrent-fragments", 4)
 
         if (speedLimitKbps > 0) request.addOption("--limit-rate", "${speedLimitKbps}K")
 

@@ -88,6 +88,9 @@ interface HistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun addSearch(item: SearchHistoryEntity)
 
+    @Query("DELETE FROM search_history WHERE query = :query")
+    suspend fun removeSearch(query: String)
+
     @Query("DELETE FROM search_history")
     suspend fun clearSearch()
 
