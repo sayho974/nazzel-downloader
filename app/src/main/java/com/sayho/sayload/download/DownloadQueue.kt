@@ -114,7 +114,7 @@ class DownloadQueue @Inject constructor(
         wifiOnly: Boolean = false,
         onlyWhileCharging: Boolean = false
     ): Long {
-        val fileName = InstagramNaming.fileName(info, currentSettings.instagramNaming == "DATE_ID")
+        val fileName = InstagramNaming.fileName(info, currentSettings.instagramNaming != "TITLE")
         val duplicate = dao.countByTitle(fileName)
         val entity = DownloadEntity(
             url = info.webpageUrl.ifBlank { info.url },

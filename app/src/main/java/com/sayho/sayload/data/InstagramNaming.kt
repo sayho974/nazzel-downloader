@@ -1,40 +1,44 @@
 package com.sayho.sayload.data
 
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
-
 /**
- * Instagram files follow the account's other tool: username__YYYY-MM-DD_HH-mm__mediaid
- * with the publish time in the phone's timezone. Falls back to the title when the
- * username or the media id cannot be read.
+ * Instagram files are named like the account's other tool: username__mediaid
+ * (for example dr_hend_hatem__2983141354708407720). yt-dlp reports the shortcode,
+ * so it is decoded into the real numeric media id (the pk) with Instagram's
+ * base64 alphabet. Falls back to the video title when username or id cannot be read.
  */
 object InstagramNaming {
 
-    private const val IG_EPOCH_MS = 1314220021721L
+    private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
     fun isInstagram(info: MediaInfo): Boolean =
         info.extractor.contains("instagram", ignoreCase = true) ||
             info.webpageUrl.contains("instagram.com", ignoreCase = true) ||
             info.url.contains("instagram.com", ignoreCase = true)
 
-    fun publishMillis(info: MediaInfo): Long {
-        if (info.timestampSec > 0) return info.timestampSec * 1000
-        val id = info.mediaId.toLongOrNull() ?: return 0L
-        return (id shr 23) + IG_EPOCH_MS
+    /** Numeric media id (pk). Accepts an already numeric id or a shortcode. */
+    fun mediaId(info: MediaInfo): String {
+        val raw = info.mediaId.trim()
+        if (raw.isEmpty()) return ""
+        if (raw.all { it.isDigit() }) return raw
+        return shortcodeToId(raw)
     }
 
-    fun fileName(info: MediaInfo, useDateAndId: Boolean): String {
-        if (!useDateAndId || !isInstagram(info)) return info.title
-        val user = info.username.trim()
-        val id = info.mediaId.trim()
-        if (user.isBlank() || id.isBlank()) return info.title
-        val millis = publishMillis(info)
-        if (millis <= 0) return info.title
-        val format = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.US).apply {
-            timeZone = TimeZone.getDefault()
+    /** Instagram shortcodes are the media id encoded in base64 with a custom alphabet. */
+    fun shortcodeToId(shortcode: String): String {
+        var value = 0L
+        for (ch in shortcode) {
+            val index = ALPHABET.indexOf(ch)
+            if (index < 0) return ""
+            value = value * 64 + index
         }
-        return "${user}__${format.format(Date(millis))}__$id"
+        return if (value > 0) value.toString() else ""
+    }
+
+    fun fileName(info: MediaInfo, useMediaId: Boolean): String {
+        if (!useMediaId || !isInstagram(info)) return info.title
+        val user = info.username.trim().trimStart('@')
+        val id = mediaId(info)
+        if (user.isBlank() || id.isBlank()) return info.title
+        return "${user}__$id"
     }
 }

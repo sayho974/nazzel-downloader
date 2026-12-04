@@ -146,11 +146,11 @@ fun SettingsScreen(
 
         GroupTitle("تسمية ملفات إنستجرام")
         ChipRow(
-            options = listOf("DATE_ID" to "اسم المستخدم والتاريخ", "TITLE" to "عنوان الفيديو"),
+            options = listOf("MEDIA_ID" to "اسم المستخدم ورقم الميديا", "TITLE" to "عنوان الفيديو"),
             selected = settings.instagramNaming
         ) { viewModel.setInstagramNaming(it) }
         Text(
-            "الافتراضي: username__YYYY-MM-DD_HH-mm__mediaid",
+            "الافتراضي: username__mediaid",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

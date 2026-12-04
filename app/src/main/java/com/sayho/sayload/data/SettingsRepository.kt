@@ -36,7 +36,7 @@ data class Settings(
     val subtitleLang: String = "ar",
     val pinHash: String = "",
     val videoContainer: String = "mp4",
-    val instagramNaming: String = "DATE_ID"
+    val instagramNaming: String = "MEDIA_ID"
 )
 
 @Singleton
@@ -93,7 +93,7 @@ class SettingsRepository @Inject constructor(
             subtitleLang = p[Keys.subtitleLang] ?: "ar",
             pinHash = p[Keys.pinHash] ?: "",
             videoContainer = p[Keys.videoContainer] ?: "mp4",
-            instagramNaming = p[Keys.instagramNaming] ?: "DATE_ID"
+            instagramNaming = p[Keys.instagramNaming] ?: "MEDIA_ID"
         )
     }
 
