@@ -204,6 +204,34 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 webChromeClient = WebChromeClient()
                                 webViewClient = object : WebViewClient() {
+                                    // Apps like TikTok/Instagram try deep links (snssdk://, intent://, ...) that a
+                                    // WebView cannot open; swallow them instead of showing ERR_UNKNOWN_URL_SCHEME.
+                                    override fun shouldOverrideUrlLoading(
+                                        view: WebView?,
+                                        request: android.webkit.WebResourceRequest?
+                                    ): Boolean {
+                                        val u = request?.url ?: return false
+                                        val scheme = u.scheme?.lowercase() ?: return false
+                                        if (scheme == "http" || scheme == "https" || scheme == "about" ||
+                                            scheme == "data" || scheme == "blob" || scheme == "javascript" || scheme == "file"
+                                        ) return false
+                                        if (scheme == "intent") {
+                                            val fallback = runCatching {
+                                                android.content.Intent.parseUri(u.toString(), android.content.Intent.URI_INTENT_SCHEME)
+                                                    .getStringExtra("browser_fallback_url")
+                                            }.getOrNull()
+                                            if (!fallback.isNullOrBlank() && fallback.startsWith("http")) view?.loadUrl(fallback)
+                                        }
+                                        return true
+                                    }
+
+                                    override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
+                                        url?.takeIf { it.startsWith("http") }?.let {
+                                            currentUrl = it
+                                            address = it
+                                        }
+                                    }
+
                                     override fun shouldInterceptRequest(
                                         view: WebView?,
                                         request: android.webkit.WebResourceRequest?
@@ -254,7 +282,9 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
 
             FloatingActionButton(
                 onClick = {
-                    viewModel.setUrl(currentUrl)
+                    // single-page sites (Instagram, TikTok, YouTube) change URL without a page load
+                    val live = webViews[activeId]?.url?.takeIf { it.startsWith("http") } ?: currentUrl
+                    viewModel.setUrl(live)
                     viewModel.analyze()
                 },
                 modifier = Modifier
