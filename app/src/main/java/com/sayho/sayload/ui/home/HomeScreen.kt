@@ -98,7 +98,12 @@ fun HomeScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(Unit) { viewModel.loadTrending() }
+    LaunchedEffect(settings.showTrending) {
+        if (settings.showTrending) {
+            kotlinx.coroutines.delay(3000)
+            viewModel.loadTrending()
+        }
+    }
     LaunchedEffect(state.message) {
         state.message?.let {
             snackbar.showSnackbar(it)
@@ -116,38 +121,6 @@ fun HomeScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = state.url,
-                        onValueChange = viewModel::setUrl,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(Tr.t("الصق رابط الفيديو هنا")) },
-                        singleLine = true,
-                        trailingIcon = {
-                            IconButton(onClick = viewModel::pasteFromClipboard) {
-                                Icon(Icons.Filled.ContentPaste, contentDescription = Tr.t("لصق"))
-                            }
-                        }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = viewModel::analyze,
-                        enabled = !state.analyzing && state.url.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (state.analyzing) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(8.dp))
-                        } else {
-                            Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(if (state.analyzing) Tr.t("جارٍ التحليل...") else Tr.t("تحليل الرابط"))
-                    }
-                    if (state.error != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
                     clipboardUrl?.let { detected ->
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -162,38 +135,14 @@ fun HomeScreen(
                             }) { Text(Tr.t("فتح")) }
                         }
                     }
-                    if (searches.isNotEmpty()) {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(searches.size) { index ->
-                                val item = searches[index]
-                                AssistChip(
-                                    onClick = { viewModel.setUrl(item.query) },
-                                    label = {
-                                        Text(
-                                            item.query.take(28),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        IconButton(
-                                            modifier = Modifier.size(18.dp),
-                                            onClick = { viewModel.removeSearch(item.query) }
-                                        ) {
-                                            Icon(Icons.Filled.Close, contentDescription = Tr.t("حذف"), modifier = Modifier.size(14.dp))
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
                 }
             }
 
-                        val order = settings.homeOrder.split(",").filter { it.isNotBlank() }
+            searchHub(viewModel, state, searches.map { it.query }, navController)
+
+            val order = if (state.resultsMode) emptyList() else settings.homeOrder.split(",").filter { it.isNotBlank() }
             order.forEach { section ->
                 when (section) {
-                    "SEARCH" -> if (settings.showSearch) searchSection(viewModel, state, searches)
                     "PLATFORMS" -> if (settings.showPlatforms) platformsSection(navController, settings)
                     "TRENDING" -> if (settings.showTrending) trendingSection(viewModel, state)
                     "MUSIC" -> if (settings.showMusic) musicSection(music) { navController.navigate("music") }
@@ -245,6 +194,18 @@ fun HomeScreen(
                     viewModel.dismissInfo()
                     navController.navigate("playlist?url=" + android.net.Uri.encode(url))
                 }
+            )
+        }
+    }
+
+    if (state.quickEntry != null) {
+        ModalBottomSheet(onDismissRequest = viewModel::dismissQuick) {
+            QuickDownloadContent(
+                info = state.quickInfo,
+                error = state.quickError,
+                onDownload = viewModel::quickDownload,
+                onMore = viewModel::quickMoreFormats,
+                onSubtitles = viewModel::toggleSubtitles
             )
         }
     }
