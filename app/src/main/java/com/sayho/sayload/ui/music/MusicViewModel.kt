@@ -173,16 +173,18 @@ class MusicViewModel @Inject constructor(
         }
         if (items.isEmpty()) return
         val chosen = list[startIndex.coerceIn(0, list.lastIndex)]
-        runCatching {
-            watchDao.removeByUri(chosen.uri)
-            watchDao.insert(
-                com.sayho.sayload.data.db.WatchEntity(
-                    uri = chosen.uri,
-                    title = chosen.title,
-                    mimeType = chosen.mimeType,
-                    kind = chosen.kind
+        viewModelScope.launch {
+            runCatching {
+                watchDao.removeByUri(chosen.uri)
+                watchDao.insert(
+                    com.sayho.sayload.data.db.WatchEntity(
+                        uri = chosen.uri,
+                        title = chosen.title,
+                        mimeType = chosen.mimeType,
+                        kind = chosen.kind
+                    )
                 )
-            )
+            }
         }
         c.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0)
         c.prepare()
