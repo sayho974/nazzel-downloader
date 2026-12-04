@@ -32,7 +32,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +80,45 @@ fun LibraryScreen(
     var renameTarget by remember { mutableStateOf<LibraryItemEntity?>(null) }
     var renameValue by remember { mutableStateOf("") }
 
+    val biometricAvailable = remember {
+        BiometricManager.from(context).canAuthenticate(
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        ) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    fun unlockWithBiometric() {
+        val activity = context as? FragmentActivity ?: run { showPinDialog = true; return }
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(context),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    viewModel.unlock()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    showPinDialog = true
+                }
+            }
+        )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle(Tr.t("فتح المكتبة الخاصة"))
+                .setNegativeButtonText(Tr.t("إلغاء"))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                .build()
+        )
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, settings.autoLockOnLeave, unlocked) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && settings.autoLockOnLeave) viewModel.lock()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -90,9 +137,12 @@ fun LibraryScreen(
                 Icon(Icons.Filled.QueueMusic, contentDescription = Tr.t("مشغل الموسيقى"))
             }
             IconButton(onClick = {
-                if (unlocked) viewModel.lock()
-                else if (settings.pinHash.isBlank()) viewModel.unlock()
-                else showPinDialog = true
+                when {
+                    unlocked -> viewModel.lock()
+                    settings.pinHash.isBlank() -> viewModel.unlock()
+                    settings.biometricUnlock && biometricAvailable -> unlockWithBiometric()
+                    else -> showPinDialog = true
+                }
             }) {
                 Icon(
                     if (unlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
@@ -177,7 +227,17 @@ fun LibraryScreen(
                     }
                 }) { Text(Tr.t("فتح")) }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text(Tr.t("إلغاء")) } }
+            dismissButton = {
+                Row {
+                    if (settings.biometricUnlock && biometricAvailable) {
+                        TextButton(onClick = {
+                            showPinDialog = false
+                            unlockWithBiometric()
+                        }) { Text(Tr.t("البصمة")) }
+                    }
+                    TextButton(onClick = { showPinDialog = false }) { Text(Tr.t("إلغاء")) }
+                }
+            }
         )
     }
 

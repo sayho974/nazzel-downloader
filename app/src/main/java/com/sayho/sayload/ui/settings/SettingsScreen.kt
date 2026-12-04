@@ -218,6 +218,8 @@ fun SettingsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp)
             ) { Text(if (settings.pinHash.isBlank()) Tr.t("تعيين رمز القفل") else Tr.t("تغيير رمز القفل")) }
         }
+        SwitchRow(Tr.t("فتح المكتبة الخاصة بالبصمة"), settings.biometricUnlock) { viewModel.setBiometricUnlock(it) }
+        SwitchRow(Tr.t("القفل تلقائياً عند مغادرة التطبيق"), settings.autoLockOnLeave) { viewModel.setAutoLockOnLeave(it) }
 
         GroupTitle(Tr.t("محرك التحميل"))
         Text(

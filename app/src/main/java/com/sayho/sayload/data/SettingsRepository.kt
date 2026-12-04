@@ -42,7 +42,9 @@ data class Settings(
     val showRecent: Boolean = true,
     val showSearch: Boolean = true,
     val homeOrder: String = "SEARCH,PLATFORMS,TRENDING,RECENT",
-    val language: String = "ar"
+    val language: String = "ar",
+    val biometricUnlock: Boolean = true,
+    val autoLockOnLeave: Boolean = true
 )
 
 @Singleton
@@ -79,6 +81,8 @@ class SettingsRepository @Inject constructor(
         val showSearch = booleanPreferencesKey("show_search")
         val homeOrder = stringPreferencesKey("home_order")
         val language = stringPreferencesKey("language")
+        val biometricUnlock = booleanPreferencesKey("biometric_unlock")
+        val autoLockOnLeave = booleanPreferencesKey("auto_lock_leave")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -111,7 +115,9 @@ class SettingsRepository @Inject constructor(
             showRecent = p[Keys.showRecent] ?: true,
             showSearch = p[Keys.showSearch] ?: true,
             homeOrder = p[Keys.homeOrder] ?: "SEARCH,PLATFORMS,TRENDING,RECENT",
-            language = p[Keys.language] ?: "ar"
+            language = p[Keys.language] ?: "ar",
+            biometricUnlock = p[Keys.biometricUnlock] ?: true,
+            autoLockOnLeave = p[Keys.autoLockOnLeave] ?: true
         )
     }
 
@@ -144,6 +150,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowSearch(v: Boolean) = store.edit { it[Keys.showSearch] = v }
     suspend fun setHomeOrder(v: String) = store.edit { it[Keys.homeOrder] = v }
     suspend fun setLanguage(v: String) = store.edit { it[Keys.language] = v }
+    suspend fun setBiometricUnlock(v: Boolean) = store.edit { it[Keys.biometricUnlock] = v }
+    suspend fun setAutoLockOnLeave(v: Boolean) = store.edit { it[Keys.autoLockOnLeave] = v }
 
     /** Restores every preference to its default value. */
     suspend fun resetAll() = store.edit { it.clear() }

@@ -73,6 +73,8 @@ class SettingsViewModel @Inject constructor(
     fun setVideoContainer(value: String) = viewModelScope.launch { repository.setVideoContainer(value) }
     fun setInstagramNaming(value: String) = viewModelScope.launch { repository.setInstagramNaming(value) }
 
+    fun setBiometricUnlock(value: Boolean) = viewModelScope.launch { repository.setBiometricUnlock(value) }
+    fun setAutoLockOnLeave(value: Boolean) = viewModelScope.launch { repository.setAutoLockOnLeave(value) }
     fun setLanguage(value: String) = viewModelScope.launch { repository.setLanguage(value) }
     fun setShowSearch(value: Boolean) = viewModelScope.launch { repository.setShowSearch(value) }
     fun setShowPlatforms(value: Boolean) = viewModelScope.launch { repository.setShowPlatforms(value) }
