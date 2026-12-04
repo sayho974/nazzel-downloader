@@ -138,7 +138,7 @@ class DownloadQueue @Inject constructor(
             onlyWhileCharging = onlyWhileCharging
         )
         val id = dao.insert(entity)
-        if (duplicate > 0) _messages.tryEmit(Tr.f("الملف \"%s\Tr.t(" محمّل بالفعل في المكتبة"), info.title))
+        if (duplicate > 0) _messages.tryEmit(Tr.f("الملف \"%s\" محمّل بالفعل في المكتبة", info.title))
         pump()
         return id
     }
