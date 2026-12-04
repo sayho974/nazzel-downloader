@@ -118,19 +118,21 @@ private fun ShareSheet(
                     color = MaterialTheme.colorScheme.primary
                 )
                 when {
-                    state.analyzing -> Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-                        Text(
-                            Tr.t("جارٍ تحليل الرابط..."),
-                            modifier = Modifier.padding(top = 12.dp),
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
+                    state.analyzing -> com.sayho.sayload.ui.home.QuickDownloadContent(
+                        info = null,
+                        error = null,
+                        onDownload = {},
+                        onMore = {},
+                        onSubtitles = {}
+                    )
+
+                    state.info != null && !state.info.isPlaylist -> com.sayho.sayload.ui.home.QuickDownloadContent(
+                        info = state.info,
+                        error = state.error,
+                        onDownload = { f -> onDownload(f, com.sayho.sayload.data.DownloadOptions()) },
+                        onMore = onOpenApp,
+                        onSubtitles = {}
+                    )
 
                     state.info != null -> AnalysisContent(
                         info = state.info,
