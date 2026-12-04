@@ -1,0 +1,66 @@
+package com.sayho.sayload.data
+
+data class FormatOption(
+    val id: String,
+    val kind: String,          // VIDEO / AUDIO
+    val label: String,         // "1080p" / "MP3 192"
+    val ext: String,
+    val height: Int = 0,
+    val bitrateKbps: Int = 0,
+    val sizeBytes: Long = 0,
+    val selector: String,
+    val note: String = ""
+)
+
+data class MediaInfo(
+    val url: String,
+    val id: String = "",
+    val title: String,
+    val thumbnail: String? = null,
+    val durationSec: Long = 0,
+    val uploader: String? = null,
+    val webpageUrl: String = "",
+    val isPlaylist: Boolean = false,
+    val isChannel: Boolean = false,
+    val entryCount: Int = 0,
+    val formats: List<FormatOption> = emptyList(),
+    val subtitles: List<String> = emptyList(),
+    val description: String? = null
+) {
+    fun videoFormats(): List<FormatOption> = formats.filter { it.kind == "VIDEO" }
+    fun audioFormats(): List<FormatOption> = formats.filter { it.kind == "AUDIO" }
+    fun bestVideo(): FormatOption? = videoFormats().maxByOrNull { it.height }
+    fun bestAudio(): FormatOption? = audioFormats().firstOrNull()
+}
+
+data class PlaylistEntry(
+    val id: String,
+    val title: String,
+    val url: String,
+    val durationSec: Long = 0,
+    val thumbnail: String? = null,
+    val uploader: String? = null,
+    val views: Long = 0,
+    val index: Int = 0
+)
+
+data class PlaylistInfo(
+    val title: String,
+    val url: String,
+    val isChannel: Boolean = false,
+    val entries: List<PlaylistEntry> = emptyList(),
+    val total: Int = 0
+)
+
+enum class PlaylistSort(val label: String) {
+    NEWEST("الأحدث أولاً"),
+    OLDEST("الأقدم أولاً"),
+    VIEWS("الأكثر مشاهدة")
+}
+
+data class DownloadOptions(
+    val isPrivate: Boolean = false,
+    val wifiOnly: Boolean = false,
+    val onlyWhileCharging: Boolean = false,
+    val scheduledAt: Long? = null
+)

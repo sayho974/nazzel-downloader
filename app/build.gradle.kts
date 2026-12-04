@@ -14,11 +14,11 @@ val ksProps = Properties().apply {
 }
 
 android {
-    namespace = "com.sayho.nazzel"
+    namespace = "com.sayho.sayload"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.sayho.nazzel"
+        applicationId = "com.sayho.sayload"
         minSdk = 24
         targetSdk = 35
         versionCode = 1

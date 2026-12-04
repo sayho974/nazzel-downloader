@@ -1,0 +1,301 @@
+package com.sayho.sayload.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
+import com.sayho.sayload.data.FileNamer
+import com.sayho.sayload.ui.BrowserBus
+import com.sayho.sayload.ui.analysis.AnalysisContent
+import com.sayho.sayload.ui.components.EmptyState
+import com.sayho.sayload.ui.components.MediaRow
+import com.sayho.sayload.ui.components.SectionTitle
+import com.sayho.sayload.ui.components.Thumbnail
+
+private data class Platform(val name: String, val url: String, val color: Color)
+
+private val platforms = listOf(
+    Platform("يوتيوب", "https://m.youtube.com", Color(0xFFFF0033)),
+    Platform("تيك توك", "https://www.tiktok.com", Color(0xFF00F2EA)),
+    Platform("فيسبوك", "https://m.facebook.com", Color(0xFF1877F2)),
+    Platform("إنستجرام", "https://www.instagram.com", Color(0xFFE1306C)),
+    Platform("X", "https://x.com", Color(0xFF1D9BF0)),
+    Platform("ساوند كلاود", "https://m.soundcloud.com", Color(0xFFFF5500)),
+    Platform("ديلي موشن", "https://www.dailymotion.com", Color(0xFF0066DC)),
+    Platform("فيميو", "https://vimeo.com", Color(0xFF1AB7EA))
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    navController: NavController,
+    viewModel: HomeViewModel = hiltViewModel()
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) { viewModel.loadTrending() }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearMessage()
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text("نزّل", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "حمّل الفيديو والصوت من أي منصة",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = state.url,
+                        onValueChange = viewModel::setUrl,
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("الصق رابط الفيديو هنا") },
+                        singleLine = true,
+                        trailingIcon = {
+                            IconButton(onClick = viewModel::pasteFromClipboard) {
+                                Icon(Icons.Filled.ContentPaste, contentDescription = "لصق")
+                            }
+                        }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = viewModel::analyze,
+                        enabled = !state.analyzing && state.url.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (state.analyzing) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                        } else {
+                            Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(if (state.analyzing) "جارٍ التحليل..." else "تحليل الرابط")
+                    }
+                    if (state.error != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = viewModel::setSearchQuery,
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("ابحث في يوتيوب") },
+                        singleLine = true
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = viewModel::search, enabled = !state.searching) {
+                        Text(if (state.searching) "..." else "بحث")
+                    }
+                }
+            }
+
+            if (state.searchResults.isNotEmpty()) {
+                item { SectionTitle("نتائج البحث", "مسح") { viewModel.clearSearch() } }
+                items(state.searchResults) { entry ->
+                    MediaRow(
+                        title = entry.title,
+                        subtitle = listOfNotNull(
+                            entry.uploader,
+                            FileNamer.formatDuration(entry.durationSec)
+                        ).joinToString(" • "),
+                        thumbnail = entry.thumbnail,
+                        onClick = { viewModel.openEntry(entry) }
+                    )
+                }
+            }
+
+            item { SectionTitle("المنصات المدعومة") }
+            item {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .padding(horizontal = 12.dp),
+                    userScrollEnabled = false
+                ) {
+                    items(platforms.size) { index ->
+                        val platform = platforms[index]
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .clickable {
+                                    BrowserBus.open(platform.url)
+                                    navController.navigate("browser")
+                                }
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .background(platform.color.copy(alpha = 0.18f), RoundedCornerShape(16.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    platform.name.take(1),
+                                    color = platform.color,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                platform.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (state.loadingTrending) {
+                item {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) { CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp) }
+                }
+            } else if (state.trending.isNotEmpty()) {
+                item { SectionTitle("الرائج الآن") }
+                item {
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        items(state.trending) { entry ->
+                            Column(
+                                modifier = Modifier
+                                    .width(170.dp)
+                                    .padding(end = 10.dp)
+                                    .clickable { viewModel.downloadTrending(entry) }
+                            ) {
+                                Thumbnail(entry.thumbnail, Modifier
+                                    .fillMaxWidth()
+                                    .height(96.dp))
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    entry.title,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    FileNamer.formatDuration(entry.durationSec),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { SectionTitle("آخر التحميلات") }
+            if (recent.isEmpty()) {
+                item { EmptyState("لا توجد تحميلات بعد", "الصق رابطاً في الأعلى أو شارك رابطاً من أي تطبيق") }
+            } else {
+                items(recent.take(6)) { item ->
+                    MediaRow(
+                        title = item.title,
+                        subtitle = listOfNotNull(item.qualityLabel, FileNamer.formatBytes(item.totalBytes))
+                            .joinToString(" • "),
+                        thumbnail = item.thumbnail
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
+        }
+
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(12.dp)
+        )
+    }
+
+    if (state.info != null) {
+        ModalBottomSheet(onDismissRequest = viewModel::dismissInfo) {
+            AnalysisContent(
+                info = state.info!!,
+                defaultTab = "VIDEO",
+                defaultQuality = "1080p",
+                isPrivate = false,
+                busy = state.busy,
+                onDownload = { format, options -> viewModel.download(format, options) },
+                onOpenPlaylist = {
+                    val url = state.info!!.url
+                    viewModel.dismissInfo()
+                    navController.navigate("playlist?url=" + android.net.Uri.encode(url))
+                }
+            )
+        }
+    }
+}

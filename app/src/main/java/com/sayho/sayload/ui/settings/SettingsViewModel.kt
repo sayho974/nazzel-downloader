@@ -1,0 +1,112 @@
+package com.sayho.sayload.ui.settings
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sayho.sayload.data.DownloadEngine
+import com.sayho.sayload.data.Settings
+import com.sayho.sayload.data.SettingsRepository
+import com.sayho.sayload.data.ThemeMode
+import com.sayho.sayload.data.db.DownloadDao
+import com.sayho.sayload.data.db.HistoryDao
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    private val repository: SettingsRepository,
+    private val engine: DownloadEngine,
+    private val historyDao: HistoryDao,
+    private val downloadDao: DownloadDao,
+    @ApplicationContext private val context: Context
+) : ViewModel() {
+
+    val settings: StateFlow<Settings> = repository.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
+
+    private val _engineVersion = MutableStateFlow<String?>(null)
+    val engineVersion: StateFlow<String?> = _engineVersion.asStateFlow()
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
+
+    private val _working = MutableStateFlow(false)
+    val working: StateFlow<Boolean> = _working.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            _engineVersion.value = withContext(Dispatchers.IO) { engine.engineVersion() }
+        }
+    }
+
+    fun setTheme(mode: ThemeMode) = viewModelScope.launch { repository.setTheme(mode) }
+    fun setVideoQuality(value: String) = viewModelScope.launch { repository.setDefaultVideoQuality(value) }
+    fun setAudioFormat(value: String) = viewModelScope.launch { repository.setDefaultAudio(value) }
+    fun setAudioBitrate(value: String) = viewModelScope.launch { repository.setDefaultAudioBitrate(value) }
+    fun setConcurrencyWifi(value: Int) = viewModelScope.launch { repository.setConcurrencyWifi(value) }
+    fun setConcurrencyMobile(value: Int) = viewModelScope.launch { repository.setConcurrencyMobile(value) }
+    fun setAllowMobileData(value: Boolean) = viewModelScope.launch { repository.setAllowMobileData(value) }
+    fun setWifiOnly(value: Boolean) = viewModelScope.launch { repository.setWifiOnly(value) }
+    fun setSpeedLimit(value: Int) = viewModelScope.launch { repository.setSpeedLimit(value) }
+    fun setBigFileWarn(value: Int) = viewModelScope.launch { repository.setBigFileWarn(value) }
+    fun setPlaylistSort(value: String) = viewModelScope.launch { repository.setPlaylistSort(value) }
+    fun setNumberFiles(value: Boolean) = viewModelScope.launch { repository.setNumberFiles(value) }
+    fun setShareTab(value: String) = viewModelScope.launch { repository.setShareDefaultTab(value) }
+    fun setShareQuality(value: String) = viewModelScope.launch { repository.setShareDefaultQuality(value) }
+    fun setShareSkip(value: Boolean) = viewModelScope.launch { repository.setShareSkipSheet(value) }
+    fun setSaveFolder(value: String) = viewModelScope.launch { repository.setSaveFolder(value) }
+    fun setSubtitles(value: Boolean) = viewModelScope.launch { repository.setDownloadSubtitles(value) }
+    fun setSubtitleLang(value: String) = viewModelScope.launch { repository.setSubtitleLang(value) }
+    fun setAutoUpdate(value: Boolean) = viewModelScope.launch { repository.setAutoUpdateEngine(value) }
+
+    fun setAppLock(value: Boolean) = viewModelScope.launch {
+        repository.setAppLock(value)
+        if (!value) repository.setPinHash("")
+    }
+
+    fun setPin(pin: String) = viewModelScope.launch {
+        repository.setPinHash(if (pin.isBlank()) "" else sha256(pin))
+        _message.value = if (pin.isBlank()) "تم إلغاء رمز القفل" else "تم حفظ رمز القفل"
+    }
+
+    fun updateEngine() = viewModelScope.launch {
+        _working.value = true
+        val result = engine.updateEngine()
+        _message.value = result.getOrElse { it.message ?: "فشل تحديث المحرك" }
+        _engineVersion.value = withContext(Dispatchers.IO) { engine.engineVersion() }
+        _working.value = false
+    }
+
+    fun clearCacheAndHistory() = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            context.cacheDir.listFiles()?.forEach { file ->
+                if (file.isDirectory && file.name.startsWith("dl_")) file.deleteRecursively()
+            }
+        }
+        historyDao.clearSearch()
+        historyDao.clearBrowse()
+        downloadDao.clearCompleted()
+        _message.value = "تم مسح الكاش والسجل"
+    }
+
+    fun clearMessage() { _message.value = null }
+
+    fun cacheSizeLabel(): String {
+        val size = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        return com.sayho.sayload.data.FileNamer.formatBytes(size)
+    }
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString("") { "%02x".format(it) }
+}

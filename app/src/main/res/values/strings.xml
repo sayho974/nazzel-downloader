@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">نزّل</string>
+    <string name="app_name">SayLoad</string>
+    <string name="tagline">Everything You Love. One Place.</string>
 </resources>
