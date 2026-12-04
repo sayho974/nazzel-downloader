@@ -58,8 +58,15 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, corner: Int = 12) {
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
         if (!url.isNullOrBlank()) {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             AsyncImage(
-                model = url,
+                model = coil.request.ImageRequest.Builder(ctx)
+                    .data(url)
+                    .size(480, 270)
+                    .crossfade(150)
+                    .memoryCacheKey(url)
+                    .diskCacheKey(url)
+                    .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize()
