@@ -313,7 +313,7 @@ fun LazyListScope.searchHub(
 
     if (state.searchTab == "LISTS") {
         if (state.listsLoading) {
-            item { LoadingRow() }
+            item { com.sayho.sayload.ui.components.SkeletonRows(5) }
         }
         items(state.lists) { entry ->
             VideoRow(entry, onOpen = {
@@ -368,7 +368,7 @@ fun LazyListScope.searchHub(
     }
 
     if (state.searching && state.searchResults.isEmpty()) {
-        item { LoadingRow() }
+        item { com.sayho.sayload.ui.components.SkeletonRows(5) }
     }
 
     items(state.searchResults) { entry ->
