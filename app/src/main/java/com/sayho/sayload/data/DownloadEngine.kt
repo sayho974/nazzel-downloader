@@ -193,7 +193,14 @@ class DownloadEngine @Inject constructor(
             isPlaylist = false,
             formats = formats,
             subtitles = subs.take(40),
-            description = root.optString("description").takeIf { it.isNotBlank() }
+            description = root.optString("description").takeIf { it.isNotBlank() },
+            extractor = root.optString("extractor").ifBlank { root.optString("extractor_key") },
+            timestampSec = root.optLong("timestamp", 0),
+            mediaId = root.optString("id"),
+            username = root.optString("uploader_id")
+                .ifBlank { root.optString("channel") }
+                .ifBlank { root.optString("uploader") }
+                .removePrefix("@")
         )
     }
 

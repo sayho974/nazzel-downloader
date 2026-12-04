@@ -35,7 +35,8 @@ data class Settings(
     val downloadSubtitles: Boolean = false,
     val subtitleLang: String = "ar",
     val pinHash: String = "",
-    val videoContainer: String = "mp4"
+    val videoContainer: String = "mp4",
+    val instagramNaming: String = "DATE_ID"
 )
 
 @Singleton
@@ -65,6 +66,7 @@ class SettingsRepository @Inject constructor(
         val subtitleLang = stringPreferencesKey("subtitle_lang")
         val pinHash = stringPreferencesKey("pin_hash")
         val videoContainer = stringPreferencesKey("video_container")
+        val instagramNaming = stringPreferencesKey("instagram_naming")
     }
 
     val settings: Flow<Settings> = store.data.map { p ->
@@ -90,7 +92,8 @@ class SettingsRepository @Inject constructor(
             downloadSubtitles = p[Keys.downloadSubs] ?: false,
             subtitleLang = p[Keys.subtitleLang] ?: "ar",
             pinHash = p[Keys.pinHash] ?: "",
-            videoContainer = p[Keys.videoContainer] ?: "mp4"
+            videoContainer = p[Keys.videoContainer] ?: "mp4",
+            instagramNaming = p[Keys.instagramNaming] ?: "DATE_ID"
         )
     }
 
@@ -116,4 +119,5 @@ class SettingsRepository @Inject constructor(
     suspend fun setSubtitleLang(v: String) = store.edit { it[Keys.subtitleLang] = v }
     suspend fun setPinHash(v: String) = store.edit { it[Keys.pinHash] = v }
     suspend fun setVideoContainer(v: String) = store.edit { it[Keys.videoContainer] = v }
+    suspend fun setInstagramNaming(v: String) = store.edit { it[Keys.instagramNaming] = v }
 }

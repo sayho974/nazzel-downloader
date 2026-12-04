@@ -3,6 +3,7 @@ package com.sayho.sayload.download
 import android.content.Context
 import android.util.Log
 import com.sayho.sayload.data.DownloadEngine
+import com.sayho.sayload.data.InstagramNaming
 import com.sayho.sayload.data.FormatOption
 import com.sayho.sayload.data.LibraryRepository
 import com.sayho.sayload.data.MediaInfo
@@ -113,10 +114,11 @@ class DownloadQueue @Inject constructor(
         wifiOnly: Boolean = false,
         onlyWhileCharging: Boolean = false
     ): Long {
-        val duplicate = dao.countByTitle(info.title)
+        val fileName = InstagramNaming.fileName(info, currentSettings.instagramNaming == "DATE_ID")
+        val duplicate = dao.countByTitle(fileName)
         val entity = DownloadEntity(
             url = info.webpageUrl.ifBlank { info.url },
-            title = info.title,
+            title = fileName,
             thumbnail = info.thumbnail,
             uploader = info.uploader,
             kind = format.kind,

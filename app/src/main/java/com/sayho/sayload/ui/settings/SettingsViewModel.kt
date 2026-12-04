@@ -70,6 +70,7 @@ class SettingsViewModel @Inject constructor(
     fun setSubtitleLang(value: String) = viewModelScope.launch { repository.setSubtitleLang(value) }
     fun setAutoUpdate(value: Boolean) = viewModelScope.launch { repository.setAutoUpdateEngine(value) }
     fun setVideoContainer(value: String) = viewModelScope.launch { repository.setVideoContainer(value) }
+    fun setInstagramNaming(value: String) = viewModelScope.launch { repository.setInstagramNaming(value) }
 
     fun setAppLock(value: Boolean) = viewModelScope.launch {
         repository.setAppLock(value)

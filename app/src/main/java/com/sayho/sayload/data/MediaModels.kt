@@ -25,7 +25,11 @@ data class MediaInfo(
     val entryCount: Int = 0,
     val formats: List<FormatOption> = emptyList(),
     val subtitles: List<String> = emptyList(),
-    val description: String? = null
+    val description: String? = null,
+    val extractor: String = "",
+    val timestampSec: Long = 0,
+    val mediaId: String = "",
+    val username: String = ""
 ) {
     fun videoFormats(): List<FormatOption> = formats.filter { it.kind == "VIDEO" }
     fun audioFormats(): List<FormatOption> = formats.filter { it.kind == "AUDIO" }
