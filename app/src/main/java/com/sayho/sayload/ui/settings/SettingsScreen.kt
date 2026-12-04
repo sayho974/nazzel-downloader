@@ -270,12 +270,8 @@ fun SettingsScreen(
                 .padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Button(onClick = viewModel::updateEngine, enabled = !working) {
-                Text(if (working) Tr.t("جارٍ التحديث...") else Tr.t("تحديث محرك التحميل"))
-            }
             OutlinedButton(onClick = viewModel::clearCacheAndHistory) { Text(Tr.t("مسح الكاش والسجل")) }
         }
-        SwitchRow(Tr.t("تحديث تلقائي للمحرك على الواي فاي"), settings.autoUpdateEngine) { viewModel.setAutoUpdate(it) }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         OutlinedButton(
             onClick = {
