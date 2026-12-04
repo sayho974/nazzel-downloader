@@ -86,7 +86,7 @@ fun QuickDownloadContent(
                 horizontalArrangement = Arrangement.Center
             ) {
                 if (error == null) {
-                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                    com.sayho.sayload.ui.components.SkeletonRows(3)
                 } else {
                     Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
