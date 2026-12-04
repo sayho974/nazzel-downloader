@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.home
 
+import com.sayho.sayload.i18n.Tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,9 +120,9 @@ fun HomeScreen(
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text("نزّل", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(Tr.t("نزّل"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "حمّل الفيديو والصوت من أي منصة",
+                        Tr.t("حمّل الفيديو والصوت من أي منصة"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -130,11 +131,11 @@ fun HomeScreen(
                         value = state.url,
                         onValueChange = viewModel::setUrl,
                         modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text("الصق رابط الفيديو هنا") },
+                        placeholder = { Text(Tr.t("الصق رابط الفيديو هنا")) },
                         singleLine = true,
                         trailingIcon = {
                             IconButton(onClick = viewModel::pasteFromClipboard) {
-                                Icon(Icons.Filled.ContentPaste, contentDescription = "لصق")
+                                Icon(Icons.Filled.ContentPaste, contentDescription = Tr.t("لصق"))
                             }
                         }
                     )
@@ -151,7 +152,7 @@ fun HomeScreen(
                             Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text(if (state.analyzing) "جارٍ التحليل..." else "تحليل الرابط")
+                        Text(if (state.analyzing) Tr.t("جارٍ التحليل...") else Tr.t("تحليل الرابط"))
                     }
                     if (state.error != null) {
                         Spacer(Modifier.height(8.dp))
@@ -161,14 +162,14 @@ fun HomeScreen(
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "تم اكتشاف رابط في الحافظة",
+                                Tr.t("تم اكتشاف رابط في الحافظة"),
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = {
                                 clipboardUrl = null
                                 viewModel.useClipboardUrl(detected)
-                            }) { Text("فتح") }
+                            }) { Text(Tr.t("فتح")) }
                         }
                     }
                     if (searches.isNotEmpty()) {
@@ -189,7 +190,7 @@ fun HomeScreen(
                                             modifier = Modifier.size(18.dp),
                                             onClick = { viewModel.removeSearch(item.query) }
                                         ) {
-                                            Icon(Icons.Filled.Close, contentDescription = "حذف", modifier = Modifier.size(14.dp))
+                                            Icon(Icons.Filled.Close, contentDescription = Tr.t("حذف"), modifier = Modifier.size(14.dp))
                                         }
                                     }
                                 )
@@ -261,12 +262,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
                         value = state.searchQuery,
                         onValueChange = viewModel::setSearchQuery,
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("ابحث في يوتيوب") },
+                        placeholder = { Text(Tr.t("ابحث في يوتيوب")) },
                         singleLine = true
                     )
                     Spacer(Modifier.width(8.dp))
                     Button(onClick = viewModel::search, enabled = !state.searching) {
-                        Text(if (state.searching) "..." else "بحث")
+                        Text(if (state.searching) "..." else Tr.t("بحث"))
                     }
                 }
             }
@@ -313,49 +314,49 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
                         FilterChip(
                             selected = state.searchSort == "RELEVANCE",
                             onClick = { viewModel.setSearchSort("RELEVANCE") },
-                            label = { Text("الأكثر صلة") }
+                            label = { Text(Tr.t("الأكثر صلة")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = state.searchSort == "DATE",
                             onClick = { viewModel.setSearchSort("DATE") },
-                            label = { Text("الأحدث") }
+                            label = { Text(Tr.t("الأحدث")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = state.searchDuration == "ALL",
                             onClick = { viewModel.setSearchDuration("ALL") },
-                            label = { Text("كل المدد") }
+                            label = { Text(Tr.t("كل المدد")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = state.searchDuration == "SHORT",
                             onClick = { viewModel.setSearchDuration("SHORT") },
-                            label = { Text("أقل من 4 د") }
+                            label = { Text(Tr.t("أقل من 4 د")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = state.searchDuration == "MEDIUM",
                             onClick = { viewModel.setSearchDuration("MEDIUM") },
-                            label = { Text("4-20 د") }
+                            label = { Text(Tr.t("4-20 د")) }
                         )
                     }
                     item {
                         FilterChip(
                             selected = state.searchDuration == "LONG",
                             onClick = { viewModel.setSearchDuration("LONG") },
-                            label = { Text("أكثر من 20 د") }
+                            label = { Text(Tr.t("أكثر من 20 د")) }
                         )
                     }
                 }
             }
 
             if (state.searchResults.isNotEmpty()) {
-                item { SectionTitle("نتائج البحث", "مسح") { viewModel.clearSearch() } }
+                item { SectionTitle(Tr.t("نتائج البحث"), Tr.t("مسح")) { viewModel.clearSearch() } }
                 items(state.searchResults) { entry ->
                     MediaRow(
                         title = entry.title,
@@ -373,7 +374,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.searchSection(
 private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
     navController: NavController
 ) {
-            item { SectionTitle("المنصات المدعومة") }
+            item { SectionTitle(Tr.t("المنصات المدعومة")) }
             item {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
@@ -401,7 +402,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    platform.name.take(1),
+                                    Tr.t(platform.name).take(1),
                                     color = platform.color,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
@@ -409,7 +410,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.platformsSection(
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                platform.name,
+                                Tr.t(platform.name),
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -434,7 +435,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trendingSection(
                     ) { CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp) }
                 }
             } else if (state.trending.isNotEmpty()) {
-                item { SectionTitle("الرائج الآن") }
+                item { SectionTitle(Tr.t("الرائج الآن")) }
                 item {
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -472,9 +473,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.trendingSection(
 private fun androidx.compose.foundation.lazy.LazyListScope.recentSection(
     recent: List<com.sayho.sayload.data.db.DownloadEntity>
 ) {
-            item { SectionTitle("آخر التحميلات") }
+            item { SectionTitle(Tr.t("آخر التحميلات")) }
             if (recent.isEmpty()) {
-                item { EmptyState("لا توجد تحميلات بعد", "الصق رابطاً في الأعلى أو شارك رابطاً من أي تطبيق") }
+                item { EmptyState(Tr.t("لا توجد تحميلات بعد"), Tr.t("الصق رابطاً في الأعلى أو شارك رابطاً من أي تطبيق")) }
             } else {
                 items(recent.take(6)) { item ->
                     MediaRow(

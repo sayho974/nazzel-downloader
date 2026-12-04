@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.settings
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -72,6 +73,7 @@ class SettingsViewModel @Inject constructor(
     fun setVideoContainer(value: String) = viewModelScope.launch { repository.setVideoContainer(value) }
     fun setInstagramNaming(value: String) = viewModelScope.launch { repository.setInstagramNaming(value) }
 
+    fun setLanguage(value: String) = viewModelScope.launch { repository.setLanguage(value) }
     fun setShowSearch(value: Boolean) = viewModelScope.launch { repository.setShowSearch(value) }
     fun setShowPlatforms(value: Boolean) = viewModelScope.launch { repository.setShowPlatforms(value) }
     fun setShowTrending(value: Boolean) = viewModelScope.launch { repository.setShowTrending(value) }
@@ -91,7 +93,7 @@ class SettingsViewModel @Inject constructor(
 
     fun resetAll() = viewModelScope.launch {
         repository.resetAll()
-        _message.value = "تمت استعادة الإعدادات الافتراضية"
+        _message.value = Tr.t("تمت استعادة الإعدادات الافتراضية")
     }
 
     fun setAppLock(value: Boolean) = viewModelScope.launch {
@@ -101,13 +103,13 @@ class SettingsViewModel @Inject constructor(
 
     fun setPin(pin: String) = viewModelScope.launch {
         repository.setPinHash(if (pin.isBlank()) "" else sha256(pin))
-        _message.value = if (pin.isBlank()) "تم إلغاء رمز القفل" else "تم حفظ رمز القفل"
+        _message.value = if (pin.isBlank()) Tr.t("تم إلغاء رمز القفل") else Tr.t("تم حفظ رمز القفل")
     }
 
     fun updateEngine() = viewModelScope.launch {
         _working.value = true
         val result = engine.updateEngine()
-        _message.value = result.getOrElse { it.message ?: "فشل تحديث المحرك" }
+        _message.value = result.getOrElse { it.message ?: Tr.t("فشل تحديث المحرك") }
         _engineVersion.value = withContext(Dispatchers.IO) { engine.engineVersion() }
         _working.value = false
     }
@@ -121,7 +123,7 @@ class SettingsViewModel @Inject constructor(
         historyDao.clearSearch()
         historyDao.clearBrowse()
         downloadDao.clearCompleted()
-        _message.value = "تم مسح الكاش والسجل"
+        _message.value = Tr.t("تم مسح الكاش والسجل")
     }
 
     fun clearMessage() { _message.value = null }

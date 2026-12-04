@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.settings
 
+import com.sayho.sayload.i18n.Tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,24 +70,30 @@ fun SettingsScreen(
             )
         }
 
-        GroupTitle("المظهر")
+        GroupTitle(Tr.t("اللغة"))
         ChipRow(
-            options = listOf(ThemeMode.SYSTEM to "النظام", ThemeMode.DARK to "داكن", ThemeMode.LIGHT to "فاتح"),
+            options = listOf("ar" to "العربية", "en" to "English"),
+            selected = settings.language
+        ) { viewModel.setLanguage(it) }
+
+        GroupTitle(Tr.t("المظهر"))
+        ChipRow(
+            options = listOf(ThemeMode.SYSTEM to Tr.t("النظام"), ThemeMode.DARK to Tr.t("داكن"), ThemeMode.LIGHT to Tr.t("فاتح")),
             selected = settings.theme
         ) { viewModel.setTheme(it) }
 
-        GroupTitle("أقسام الشاشة الرئيسية")
-        SwitchRow("إظهار مربع البحث", settings.showSearch, viewModel::setShowSearch)
-        SwitchRow("إظهار المنصات المدعومة", settings.showPlatforms, viewModel::setShowPlatforms)
-        SwitchRow("إظهار الرائج الآن", settings.showTrending, viewModel::setShowTrending)
-        SwitchRow("إظهار آخر التحميلات", settings.showRecent, viewModel::setShowRecent)
+        GroupTitle(Tr.t("أقسام الشاشة الرئيسية"))
+        SwitchRow(Tr.t("إظهار مربع البحث"), settings.showSearch, viewModel::setShowSearch)
+        SwitchRow(Tr.t("إظهار المنصات المدعومة"), settings.showPlatforms, viewModel::setShowPlatforms)
+        SwitchRow(Tr.t("إظهار الرائج الآن"), settings.showTrending, viewModel::setShowTrending)
+        SwitchRow(Tr.t("إظهار آخر التحميلات"), settings.showRecent, viewModel::setShowRecent)
 
-        GroupTitle("ترتيب أقسام الشاشة الرئيسية")
+        GroupTitle(Tr.t("ترتيب أقسام الشاشة الرئيسية"))
         val sectionLabels = mapOf(
-            "SEARCH" to "البحث",
-            "PLATFORMS" to "المنصات المدعومة",
-            "TRENDING" to "الرائج الآن",
-            "RECENT" to "آخر التحميلات"
+            "SEARCH" to Tr.t("البحث"),
+            "PLATFORMS" to Tr.t("المنصات المدعومة"),
+            "TRENDING" to Tr.t("الرائج الآن"),
+            "RECENT" to Tr.t("آخر التحميلات")
         )
         settings.homeOrder.split(",").filter { it.isNotBlank() }.forEach { sectionId ->
             Row(
@@ -101,15 +108,15 @@ fun SettingsScreen(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { viewModel.moveHomeSection(sectionId, true) }) {
-                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "أعلى")
+                    Icon(Icons.Filled.KeyboardArrowUp, contentDescription = Tr.t("أعلى"))
                 }
                 IconButton(onClick = { viewModel.moveHomeSection(sectionId, false) }) {
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "أسفل")
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = Tr.t("أسفل"))
                 }
             }
         }
 
-        GroupTitle("الجودة والصيغة الافتراضية")
+        GroupTitle(Tr.t("الجودة والصيغة الافتراضية"))
         ChipRow(
             options = listOf("144p", "240p", "360p", "480p", "720p", "1080p", "1440p", "2160p"),
             selected = settings.defaultVideoQuality
@@ -127,94 +134,94 @@ fun SettingsScreen(
             selected = settings.defaultAudioBitrate
         ) { viewModel.setAudioBitrate(it) }
 
-        GroupTitle("التحميلات المتزامنة")
+        GroupTitle(Tr.t("التحميلات المتزامنة"))
         SliderRow(
-            label = "على الواي فاي: ${settings.concurrencyWifi}",
+            label = Tr.f("على الواي فاي: %s", settings.concurrencyWifi),
             value = settings.concurrencyWifi.toFloat(),
             range = 1f..10f,
             steps = 8
         ) { viewModel.setConcurrencyWifi(it.toInt()) }
         SliderRow(
-            label = "على بيانات الموبايل: ${settings.concurrencyMobile}",
+            label = Tr.f("على بيانات الموبايل: %s", settings.concurrencyMobile),
             value = settings.concurrencyMobile.toFloat(),
             range = 1f..10f,
             steps = 8
         ) { viewModel.setConcurrencyMobile(it.toInt()) }
-        SwitchRow("السماح بالتحميل على بيانات الموبايل", settings.allowMobileData) { viewModel.setAllowMobileData(it) }
-        SwitchRow("التحميل على الواي فاي فقط", settings.wifiOnly) { viewModel.setWifiOnly(it) }
+        SwitchRow(Tr.t("السماح بالتحميل على بيانات الموبايل"), settings.allowMobileData) { viewModel.setAllowMobileData(it) }
+        SwitchRow(Tr.t("التحميل على الواي فاي فقط"), settings.wifiOnly) { viewModel.setWifiOnly(it) }
         SliderRow(
-            label = if (settings.speedLimitKbps == 0) "حد السرعة: بدون حد" else "حد السرعة: ${settings.speedLimitKbps} ك.ب/ث",
+            label = if (settings.speedLimitKbps == 0) Tr.t("حد السرعة: بدون حد") else Tr.f("حد السرعة: %s ك.ب/ث", settings.speedLimitKbps),
             value = settings.speedLimitKbps.toFloat(),
             range = 0f..5000f,
             steps = 49
         ) { viewModel.setSpeedLimit(it.toInt()) }
         SliderRow(
-            label = "تحذير قبل ملف أكبر من ${settings.bigFileWarnMb} م.ب على البيانات",
+            label = Tr.f("تحذير قبل ملف أكبر من %s م.ب على البيانات", settings.bigFileWarnMb),
             value = settings.bigFileWarnMb.toFloat(),
             range = 50f..2000f,
             steps = 38
         ) { viewModel.setBigFileWarn(it.toInt()) }
 
-        GroupTitle("القوائم والقنوات")
+        GroupTitle(Tr.t("القوائم والقنوات"))
         ChipRow(
-            options = listOf("NEWEST" to "الأحدث", "OLDEST" to "الأقدم", "VIEWS" to "الأكثر مشاهدة"),
+            options = listOf("NEWEST" to Tr.t("الأحدث"), "OLDEST" to Tr.t("الأقدم"), "VIEWS" to Tr.t("الأكثر مشاهدة")),
             selected = settings.playlistSort
         ) { viewModel.setPlaylistSort(it) }
-        SwitchRow("ترقيم الملفات (01، 02...) حسب الترتيب", settings.numberFiles) { viewModel.setNumberFiles(it) }
+        SwitchRow(Tr.t("ترقيم الملفات (01، 02...) حسب الترتيب"), settings.numberFiles) { viewModel.setNumberFiles(it) }
 
-        GroupTitle("نافذة المشاركة")
+        GroupTitle(Tr.t("نافذة المشاركة"))
         ChipRow(
-            options = listOf("VIDEO" to "فيديو", "AUDIO" to "صوت"),
+            options = listOf("VIDEO" to Tr.t("فيديو"), "AUDIO" to Tr.t("صوت")),
             selected = settings.shareDefaultTab
         ) { viewModel.setShareTab(it) }
         ChipRow(
             options = listOf("360p", "720p", "1080p", "2160p"),
             selected = settings.shareDefaultQuality
         ) { viewModel.setShareQuality(it) }
-        SwitchRow("تحميل مباشر بالاختيار الافتراضي بدون عرض النافذة", settings.shareSkipSheet) { viewModel.setShareSkip(it) }
+        SwitchRow(Tr.t("تحميل مباشر بالاختيار الافتراضي بدون عرض النافذة"), settings.shareSkipSheet) { viewModel.setShareSkip(it) }
 
-        GroupTitle("الترجمة")
-        SwitchRow("تحميل الترجمة مع الفيديو", settings.downloadSubtitles) { viewModel.setSubtitles(it) }
+        GroupTitle(Tr.t("الترجمة"))
+        SwitchRow(Tr.t("تحميل الترجمة مع الفيديو"), settings.downloadSubtitles) { viewModel.setSubtitles(it) }
         OutlinedTextField(
             value = settings.subtitleLang,
             onValueChange = viewModel::setSubtitleLang,
-            label = { Text("لغة الترجمة (مثال: ar, en)") },
+            label = { Text(Tr.t("لغة الترجمة (مثال: ar, en)")) },
             singleLine = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
         )
 
-        GroupTitle("تسمية ملفات إنستجرام")
+        GroupTitle(Tr.t("تسمية ملفات إنستجرام"))
         ChipRow(
-            options = listOf("MEDIA_ID" to "اسم المستخدم ورقم الميديا", "TITLE" to "عنوان الفيديو"),
+            options = listOf("MEDIA_ID" to Tr.t("اسم المستخدم ورقم الميديا"), "TITLE" to Tr.t("عنوان الفيديو")),
             selected = settings.instagramNaming
         ) { viewModel.setInstagramNaming(it) }
         Text(
-            "الافتراضي: username__mediaid",
+            Tr.t("الافتراضي: username__mediaid"),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        GroupTitle("مجلد الحفظ")
+        GroupTitle(Tr.t("مجلد الحفظ"))
         ChipRow(
             options = listOf("Movies/Nazzel", "Download/Nazzel"),
             selected = settings.saveFolder
         ) { viewModel.setSaveFolder(it) }
 
-        GroupTitle("الخصوصية والقفل")
-        SwitchRow("قفل المكتبة الخاصة", settings.appLock) { viewModel.setAppLock(it) }
+        GroupTitle(Tr.t("الخصوصية والقفل"))
+        SwitchRow(Tr.t("قفل المكتبة الخاصة"), settings.appLock) { viewModel.setAppLock(it) }
         if (settings.appLock) {
             OutlinedButton(
                 onClick = { showPin = true },
                 modifier = Modifier.padding(horizontal = 16.dp)
-            ) { Text(if (settings.pinHash.isBlank()) "تعيين رمز القفل" else "تغيير رمز القفل") }
+            ) { Text(if (settings.pinHash.isBlank()) Tr.t("تعيين رمز القفل") else Tr.t("تغيير رمز القفل")) }
         }
 
-        GroupTitle("محرك التحميل")
+        GroupTitle(Tr.t("محرك التحميل"))
         Text(
-            "إصدار المحرك: ${engineVersion ?: "غير معروف"}",
+            Tr.f("إصدار المحرك: %s", engineVersion ?: Tr.t("غير معروف")),
             modifier = Modifier.padding(horizontal = 16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -226,11 +233,11 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Button(onClick = viewModel::updateEngine, enabled = !working) {
-                Text(if (working) "جارٍ التحديث..." else "تحديث محرك التحميل")
+                Text(if (working) Tr.t("جارٍ التحديث...") else Tr.t("تحديث محرك التحميل"))
             }
-            OutlinedButton(onClick = viewModel::clearCacheAndHistory) { Text("مسح الكاش والسجل") }
+            OutlinedButton(onClick = viewModel::clearCacheAndHistory) { Text(Tr.t("مسح الكاش والسجل")) }
         }
-        SwitchRow("تحديث تلقائي للمحرك على الواي فاي", settings.autoUpdateEngine) { viewModel.setAutoUpdate(it) }
+        SwitchRow(Tr.t("تحديث تلقائي للمحرك على الواي فاي"), settings.autoUpdateEngine) { viewModel.setAutoUpdate(it) }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         OutlinedButton(
             onClick = {
@@ -243,17 +250,17 @@ fun SettingsScreen(
                 }
             },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        ) { Text("استثناء التطبيق من توفير البطارية") }
+        ) { Text(Tr.t("استثناء التطبيق من توفير البطارية")) }
 
         OutlinedButton(
             onClick = onOpenAbout,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        ) { Text("حول التطبيق والمساعدة") }
+        ) { Text(Tr.t("حول التطبيق والمساعدة")) }
 
         OutlinedButton(
             onClick = { showReset = true },
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        ) { Text("استعادة الإعدادات الافتراضية") }
+        ) { Text(Tr.t("استعادة الإعدادات الافتراضية")) }
 
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text(
@@ -267,22 +274,22 @@ fun SettingsScreen(
     if (showReset) {
         AlertDialog(
             onDismissRequest = { showReset = false },
-            title = { Text("استعادة الإعدادات الافتراضية") },
-            text = { Text("سيتم إرجاع كل الإعدادات إلى حالتها الأصلية، بما فيها قفل المكتبة ورمز PIN. الملفات المحمّلة لن تُحذف.") },
+            title = { Text(Tr.t("استعادة الإعدادات الافتراضية")) },
+            text = { Text(Tr.t("سيتم إرجاع كل الإعدادات إلى حالتها الأصلية، بما فيها قفل المكتبة ورمز PIN. الملفات المحمّلة لن تُحذف.")) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.resetAll()
                     showReset = false
-                }) { Text("استعادة") }
+                }) { Text(Tr.t("استعادة")) }
             },
-            dismissButton = { TextButton(onClick = { showReset = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { showReset = false }) { Text(Tr.t("إلغاء")) } }
         )
     }
 
     if (showPin) {
         AlertDialog(
             onDismissRequest = { showPin = false },
-            title = { Text("رمز قفل المكتبة") },
+            title = { Text(Tr.t("رمز قفل المكتبة")) },
             text = {
                 OutlinedTextField(
                     value = pinValue,
@@ -296,9 +303,9 @@ fun SettingsScreen(
                     viewModel.setPin(pinValue)
                     showPin = false
                     pinValue = ""
-                }) { Text("حفظ") }
+                }) { Text(Tr.t("حفظ")) }
             },
-            dismissButton = { TextButton(onClick = { showPin = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { showPin = false }) { Text(Tr.t("إلغاء")) } }
         )
     }
 }

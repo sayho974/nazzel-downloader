@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.share
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import android.content.Intent
 import androidx.lifecycle.ViewModel
@@ -56,7 +57,7 @@ class ShareViewModel @Inject constructor(
         }
         val url = engine.extractUrl(text) ?: engine.extractUrl(intent.dataString)
         if (url == null) {
-            _state.update { it.copy(error = "لم يتم العثور على رابط في النص المشارك") }
+            _state.update { it.copy(error = Tr.t("لم يتم العثور على رابط في النص المشارك")) }
             return
         }
         _state.update { it.copy(url = url, analyzing = true) }
@@ -72,7 +73,7 @@ class ShareViewModel @Inject constructor(
                     }
                 }
                 .onFailure { t ->
-                    _state.update { it.copy(analyzing = false, error = t.message ?: "تعذّر تحليل الرابط") }
+                    _state.update { it.copy(analyzing = false, error = t.message ?: Tr.t("تعذّر تحليل الرابط")) }
                 }
         }
     }

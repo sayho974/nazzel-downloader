@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.playlist
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -66,7 +67,7 @@ class PlaylistViewModel @Inject constructor(
 
     fun load() {
         if (url.isBlank()) {
-            _state.update { it.copy(error = "رابط غير صالح") }
+            _state.update { it.copy(error = Tr.t("رابط غير صالح")) }
             return
         }
         _state.update { it.copy(loading = true, error = null) }
@@ -79,7 +80,7 @@ class PlaylistViewModel @Inject constructor(
                     _state.update { it.copy(loading = false, playlist = playlist, sort = defaultSort) }
                 }
                 .onFailure { t ->
-                    _state.update { it.copy(loading = false, error = t.message ?: "تعذّر تحميل القائمة") }
+                    _state.update { it.copy(loading = false, error = t.message ?: Tr.t("تعذّر تحميل القائمة")) }
                 }
         }
     }
@@ -111,10 +112,10 @@ class PlaylistViewModel @Inject constructor(
     fun downloadSelected(qualityLabel: String, audioOnly: Boolean, isPrivate: Boolean) {
         val entries = _state.value.visibleEntries().filter { _state.value.selected.contains(it.id) }
         if (entries.isEmpty()) {
-            _state.update { it.copy(message = "اختر فيديو واحد على الأقل") }
+            _state.update { it.copy(message = Tr.t("اختر فيديو واحد على الأقل")) }
             return
         }
-        _state.update { it.copy(downloading = true, progressText = "جارٍ الإضافة...") }
+        _state.update { it.copy(downloading = true, progressText = Tr.t("جارٍ الإضافة...")) }
         viewModelScope.launch {
             val numberFiles = settingsRepository.settings.first().numberFiles
             val format = buildFormat(qualityLabel, audioOnly)
@@ -139,14 +140,14 @@ class PlaylistViewModel @Inject constructor(
                     )
                     added++
                 }
-                _state.update { it.copy(progressText = "تمت إضافة ${index + 1} من ${entries.size}") }
+                _state.update { it.copy(progressText = Tr.f("تمت إضافة %s من %s", index + 1, entries.size)) }
             }
             DownloadService.start(context)
             _state.update {
                 it.copy(
                     downloading = false,
                     progressText = null,
-                    message = "أضيف $added ملف للطابور" + if (skipped > 0) " • تخطي $skipped محمّل مسبقاً" else ""
+                    message = Tr.f("أضيف %s ملف للطابور", added) + if (skipped > 0) Tr.f(" • تخطي %s محمّل مسبقاً", skipped) else ""
                 )
             }
         }

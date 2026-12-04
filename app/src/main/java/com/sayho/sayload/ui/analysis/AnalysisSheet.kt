@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.analysis
 
+import com.sayho.sayload.i18n.Tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -99,7 +100,7 @@ fun AnalysisContent(
                 if (info.isPlaylist) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "قائمة/قناة • ${info.entryCount} عنصر",
+                        Tr.f("قائمة/قناة • %s عنصر", info.entryCount),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -110,15 +111,15 @@ fun AnalysisContent(
         if (info.isPlaylist) {
             Row(modifier = Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { onOpenPlaylist?.invoke() }, modifier = Modifier.weight(1f)) {
-                    Text("فتح القائمة في التطبيق")
+                    Text(Tr.t("فتح القائمة في التطبيق"))
                 }
             }
             Spacer(Modifier.height(8.dp))
         }
 
         TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("فيديو") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("صوت") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(Tr.t("فيديو")) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(Tr.t("صوت")) })
         }
 
         Row(
@@ -133,11 +134,11 @@ fun AnalysisContent(
                     if (best != null) onDownload(best, buildOptions(privateMode, schedule))
                 },
                 modifier = Modifier.weight(1f)
-            ) { Text(if (tab == 0) "أفضل جودة فيديو" else "أفضل جودة صوت") }
+            ) { Text(if (tab == 0) Tr.t("أفضل جودة فيديو") else Tr.t("أفضل جودة صوت")) }
             FilterChip(
                 selected = privateMode,
                 onClick = { privateMode = !privateMode },
-                label = { Text("مكتبة خاصة") }
+                label = { Text(Tr.t("مكتبة خاصة")) }
             )
         }
 
@@ -148,10 +149,10 @@ fun AnalysisContent(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(
-                "NOW" to "الآن",
-                "WIFI" to "عند الواي فاي",
-                "CHARGING" to "أثناء الشحن",
-                "HOUR" to "بعد ساعة"
+                "NOW" to Tr.t("الآن"),
+                "WIFI" to Tr.t("عند الواي فاي"),
+                "CHARGING" to Tr.t("أثناء الشحن"),
+                "HOUR" to Tr.t("بعد ساعة")
             ).forEach { (value, label) ->
                 FilterChip(
                     selected = schedule == value,
@@ -166,7 +167,7 @@ fun AnalysisContent(
                 Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 if (onRetry != null) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(onClick = onRetry) { Text("إعادة المحاولة") }
+                    OutlinedButton(onClick = onRetry) { Text(Tr.t("إعادة المحاولة")) }
                 }
             }
         }
@@ -198,7 +199,7 @@ fun AnalysisContent(
                         )
                     }
                     if (isSelected) {
-                        Text("محدد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(Tr.t("محدد"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -222,7 +223,7 @@ fun AnalysisContent(
                     Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                 }
-                Text("تحميل")
+                Text(Tr.t("تحميل"))
             }
             if (onOpenApp != null) {
                 OutlinedButton(onClick = onOpenApp) {

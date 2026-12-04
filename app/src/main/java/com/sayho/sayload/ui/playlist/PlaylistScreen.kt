@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.playlist
 
+import com.sayho.sayload.i18n.Tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +65,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
 
     Column(Modifier.fillMaxSize()) {
         Text(
-            state.playlist?.title ?: "قائمة التشغيل",
+            state.playlist?.title ?: Tr.t("قائمة التشغيل"),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -80,7 +81,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
         }
 
         if (state.error != null) {
-            EmptyState("تعذّر تحميل القائمة", state.error)
+            EmptyState(Tr.t("تعذّر تحميل القائمة"), state.error)
             return@Column
         }
 
@@ -90,7 +91,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp),
-            placeholder = { Text("ابحث داخل القناة/القائمة") },
+            placeholder = { Text(Tr.t("ابحث داخل القناة/القائمة")) },
             singleLine = true
         )
 
@@ -115,14 +116,14 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            AssistChip(onClick = viewModel::selectAll, label = { Text("تحديد الكل") })
-            AssistChip(onClick = viewModel::clearSelection, label = { Text("إلغاء التحديد") })
-            AssistChip(onClick = { showRangeDialog = true }, label = { Text("نطاق") })
+            AssistChip(onClick = viewModel::selectAll, label = { Text(Tr.t("تحديد الكل")) })
+            AssistChip(onClick = viewModel::clearSelection, label = { Text(Tr.t("إلغاء التحديد")) })
+            AssistChip(onClick = { showRangeDialog = true }, label = { Text(Tr.t("نطاق")) })
         }
 
         val entries = state.visibleEntries()
         Text(
-            "المحدد: ${state.selected.size} من ${entries.size}",
+            Tr.f("المحدد: %s من %s", state.selected.size, entries.size),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -185,7 +186,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
             ) {
                 Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("تحميل المحدد")
+                Text(Tr.t("تحميل المحدد"))
             }
         }
     }
@@ -193,7 +194,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
     if (showDownloadSheet) {
         ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }) {
             Column(Modifier.padding(16.dp)) {
-                Text("جودة التحميل للمحدد", style = MaterialTheme.typography.titleMedium)
+                Text(Tr.t("جودة التحميل للمحدد"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("360p", "720p", "1080p", "2160p").forEach { option ->
@@ -206,8 +207,8 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = audioOnly, onClick = { audioOnly = true }, label = { Text("صوت فقط") })
-                    FilterChip(selected = isPrivate, onClick = { isPrivate = !isPrivate }, label = { Text("مكتبة خاصة") })
+                    FilterChip(selected = audioOnly, onClick = { audioOnly = true }, label = { Text(Tr.t("صوت فقط")) })
+                    FilterChip(selected = isPrivate, onClick = { isPrivate = !isPrivate }, label = { Text(Tr.t("مكتبة خاصة")) })
                 }
                 Spacer(Modifier.height(12.dp))
                 Button(
@@ -216,7 +217,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                         showDownloadSheet = false
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("ابدأ التحميل (${state.selected.size})") }
+                ) { Text(Tr.f("ابدأ التحميل (%s)", state.selected.size)) }
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -225,13 +226,13 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
     if (showRangeDialog) {
         AlertDialog(
             onDismissRequest = { showRangeDialog = false },
-            title = { Text("تحديد نطاق") },
+            title = { Text(Tr.t("تحديد نطاق")) },
             text = {
                 Column {
-                    Text("من رقم الفيديو", style = MaterialTheme.typography.bodySmall)
+                    Text(Tr.t("من رقم الفيديو"), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = rangeFrom, onValueChange = { rangeFrom = it }, singleLine = true)
                     Spacer(Modifier.height(8.dp))
-                    Text("إلى رقم الفيديو", style = MaterialTheme.typography.bodySmall)
+                    Text(Tr.t("إلى رقم الفيديو"), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(value = rangeTo, onValueChange = { rangeTo = it }, singleLine = true)
                 }
             },
@@ -239,9 +240,9 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 TextButton(onClick = {
                     viewModel.selectRange(rangeFrom.toIntOrNull() ?: 1, rangeTo.toIntOrNull() ?: 1)
                     showRangeDialog = false
-                }) { Text("تحديد") }
+                }) { Text(Tr.t("تحديد")) }
             },
-            dismissButton = { TextButton(onClick = { showRangeDialog = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { showRangeDialog = false }) { Text(Tr.t("إلغاء")) } }
         )
     }
 }

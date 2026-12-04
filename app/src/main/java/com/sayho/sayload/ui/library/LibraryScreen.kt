@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.library
 
+import com.sayho.sayload.i18n.Tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -82,11 +83,11 @@ fun LibraryScreen(
                 value = query,
                 onValueChange = viewModel::setQuery,
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("ابحث في مكتبتك") },
+                placeholder = { Text(Tr.t("ابحث في مكتبتك")) },
                 singleLine = true
             )
             IconButton(onClick = onOpenMusic) {
-                Icon(Icons.Filled.QueueMusic, contentDescription = "مشغل الموسيقى")
+                Icon(Icons.Filled.QueueMusic, contentDescription = Tr.t("مشغل الموسيقى"))
             }
             IconButton(onClick = {
                 if (unlocked) viewModel.lock()
@@ -95,7 +96,7 @@ fun LibraryScreen(
             }) {
                 Icon(
                     if (unlocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
-                    contentDescription = "قفل المكتبة الخاصة"
+                    contentDescription = Tr.t("قفل المكتبة الخاصة")
                 )
             }
         }
@@ -106,7 +107,7 @@ fun LibraryScreen(
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("ALL" to "الكل", "VIDEO" to "فيديو", "AUDIO" to "صوت").forEach { (value, label) ->
+            listOf("ALL" to Tr.t("الكل"), "VIDEO" to Tr.t("فيديو"), "AUDIO" to Tr.t("صوت")).forEach { (value, label) ->
                 FilterChip(selected = kind == value, onClick = { viewModel.setKind(value) }, label = { Text(label) })
             }
         }
@@ -128,7 +129,7 @@ fun LibraryScreen(
         }
 
         if (items.isEmpty()) {
-            EmptyState("المكتبة فارغة", "أي ملف تحمّله سيظهر هنا")
+            EmptyState(Tr.t("المكتبة فارغة"), Tr.t("أي ملف تحمّله سيظهر هنا"))
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(items, key = { it.id }) { item ->
@@ -151,10 +152,10 @@ fun LibraryScreen(
     if (showPinDialog) {
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            title = { Text("فتح المكتبة الخاصة") },
+            title = { Text(Tr.t("فتح المكتبة الخاصة")) },
             text = {
                 Column {
-                    Text("أدخل رمز القفل", style = MaterialTheme.typography.bodySmall)
+                    Text(Tr.t("أدخل رمز القفل"), style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = pinInput,
@@ -163,7 +164,7 @@ fun LibraryScreen(
                         visualTransformation = PasswordVisualTransformation(),
                         isError = pinError
                     )
-                    if (pinError) Text("رمز غير صحيح", color = MaterialTheme.colorScheme.error)
+                    if (pinError) Text(Tr.t("رمز غير صحيح"), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
@@ -174,16 +175,16 @@ fun LibraryScreen(
                     } else {
                         pinError = true
                     }
-                }) { Text("فتح") }
+                }) { Text(Tr.t("فتح")) }
             },
-            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { showPinDialog = false }) { Text(Tr.t("إلغاء")) } }
         )
     }
 
     renameTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("إعادة تسمية") },
+            title = { Text(Tr.t("إعادة تسمية")) },
             text = {
                 OutlinedTextField(value = renameValue, onValueChange = { renameValue = it }, singleLine = true)
             },
@@ -191,9 +192,9 @@ fun LibraryScreen(
                 TextButton(onClick = {
                     viewModel.rename(target, renameValue)
                     renameTarget = null
-                }) { Text("حفظ") }
+                }) { Text(Tr.t("حفظ")) }
             },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("إلغاء") } }
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(Tr.t("إلغاء")) } }
         )
     }
 }
@@ -228,7 +229,7 @@ private fun LibraryCard(
                 )
                 Text(
                     listOf(
-                        if (item.kind == "AUDIO") "صوت" else "فيديو",
+                        if (item.kind == "AUDIO") Tr.t("صوت") else Tr.t("فيديو"),
                         FileNamer.formatBytes(item.sizeBytes),
                         FileNamer.formatDuration(item.durationMs / 1000)
                     ).joinToString(" • "),
@@ -236,13 +237,13 @@ private fun LibraryCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (item.isPrivate) {
-                    Text("خاصة", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(Tr.t("خاصة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
-            IconButton(onClick = onPlay) { Icon(Icons.Filled.PlayArrow, contentDescription = "تشغيل") }
-            IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = "مشاركة") }
-            IconButton(onClick = onRename) { Icon(Icons.Filled.LockOpen, contentDescription = "إعادة تسمية") }
-            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "حذف") }
+            IconButton(onClick = onPlay) { Icon(Icons.Filled.PlayArrow, contentDescription = Tr.t("تشغيل")) }
+            IconButton(onClick = onShare) { Icon(Icons.Filled.Share, contentDescription = Tr.t("مشاركة")) }
+            IconButton(onClick = onRename) { Icon(Icons.Filled.LockOpen, contentDescription = Tr.t("إعادة تسمية")) }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = Tr.t("حذف")) }
         }
     }
 }

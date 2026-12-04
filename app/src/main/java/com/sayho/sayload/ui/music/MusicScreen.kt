@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.music
 
+import com.sayho.sayload.i18n.Tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,7 +69,7 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(
-                    state.currentTitle.ifBlank { "لا شيء قيد التشغيل" },
+                    state.currentTitle.ifBlank { Tr.t("لا شيء قيد التشغيل") },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -101,28 +102,28 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
                     IconButton(onClick = viewModel::toggleShuffle) {
                         Icon(
                             Icons.Filled.Shuffle,
-                            contentDescription = "عشوائي",
+                            contentDescription = Tr.t("عشوائي"),
                             tint = if (state.shuffle) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = viewModel::previous) {
-                        Icon(Icons.Filled.SkipPrevious, contentDescription = "السابق")
+                        Icon(Icons.Filled.SkipPrevious, contentDescription = Tr.t("السابق"))
                     }
                     IconButton(onClick = viewModel::toggle) {
                         Icon(
                             if (state.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = "تشغيل/إيقاف",
+                            contentDescription = Tr.t("تشغيل/إيقاف"),
                             modifier = Modifier.size(36.dp)
                         )
                     }
                     IconButton(onClick = viewModel::next) {
-                        Icon(Icons.Filled.SkipNext, contentDescription = "التالي")
+                        Icon(Icons.Filled.SkipNext, contentDescription = Tr.t("التالي"))
                     }
                     IconButton(onClick = viewModel::cycleRepeat) {
                         Icon(
                             if (state.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                            contentDescription = "تكرار",
+                            contentDescription = Tr.t("تكرار"),
                             tint = if (state.repeatMode == Player.REPEAT_MODE_OFF)
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             else MaterialTheme.colorScheme.primary
@@ -136,9 +137,9 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
                             label = {
                                 Text(
                                     when {
-                                        minutes == 0 -> "إلغاء المؤقت"
-                                        state.sleepMinutesLeft > 0 -> "باقي ${state.sleepMinutesLeft} د"
-                                        else -> "نوم $minutes د"
+                                        minutes == 0 -> Tr.t("إلغاء المؤقت")
+                                        state.sleepMinutesLeft > 0 -> Tr.f("باقي %s د", state.sleepMinutesLeft)
+                                        else -> Tr.f("نوم %s د", minutes)
                                     }
                                 )
                             }
@@ -151,8 +152,8 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
         if (tracks.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
-                    text = "لا توجد ملفات صوتية",
-                    hint = "نزّل ملفات صوتية أو MP3 لتظهر هنا في المشغل"
+                    text = Tr.t("لا توجد ملفات صوتية"),
+                    hint = Tr.t("نزّل ملفات صوتية أو MP3 لتظهر هنا في المشغل")
                 )
             }
         } else {
@@ -180,7 +181,7 @@ fun MusicScreen(viewModel: MusicViewModel = hiltViewModel()) {
                             )
                         }
                         IconButton(onClick = { viewModel.playFrom(tracks, index) }) {
-                            Icon(Icons.Filled.PlayArrow, contentDescription = "تشغيل")
+                            Icon(Icons.Filled.PlayArrow, contentDescription = Tr.t("تشغيل"))
                         }
                     }
                 }

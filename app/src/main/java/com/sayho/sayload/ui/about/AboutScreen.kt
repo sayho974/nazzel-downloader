@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.about
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -47,25 +48,25 @@ fun AboutScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     ) {
         Text("SayLoad", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "الإصدار 1.0.0 • محرك التحميل $engineVersion",
+            Tr.f("الإصدار 1.0.0 • محرك التحميل %s", engineVersion),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            "تطبيق تحميل فيديو وصوت من الشبكات الاجتماعية، يعمل بمحرك yt-dlp مع واجهة عربية كاملة.",
+            Tr.t("تطبيق تحميل فيديو وصوت من الشبكات الاجتماعية، يعمل بمحرك yt-dlp مع واجهة عربية كاملة."),
             style = MaterialTheme.typography.bodyMedium
         )
 
         HorizontalDivider(Modifier.padding(vertical = 14.dp))
-        Text("المساعدة السريعة", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(Tr.t("المساعدة السريعة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         listOf(
-            "الصق رابط الفيديو في الشاشة الرئيسية ثم اضغط تحليل، واختر الجودة ثم تحميل.",
-            "من أي تطبيق آخر: شارك الرابط واختر SayLoad ليبدأ التحليل مباشرة.",
-            "يمكن جدولة التحميل على الواي فاي أو أثناء الشحن من نافذة التحليل.",
-            "المكتبة الخاصة محمية برمز PIN، وملفاتها مشفّرة داخل التطبيق.",
-            "بعض المواقع المحمية بحقوق رقمية أو الحسابات الخاصة لا تُدعم، وهذا مقصود."
+            Tr.t("الصق رابط الفيديو في الشاشة الرئيسية ثم اضغط تحليل، واختر الجودة ثم تحميل."),
+            Tr.t("من أي تطبيق آخر: شارك الرابط واختر SayLoad ليبدأ التحليل مباشرة."),
+            Tr.t("يمكن جدولة التحميل على الواي فاي أو أثناء الشحن من نافذة التحليل."),
+            Tr.t("المكتبة الخاصة محمية برمز PIN، وملفاتها مشفّرة داخل التطبيق."),
+            Tr.t("بعض المواقع المحمية بحقوق رقمية أو الحسابات الخاصة لا تُدعم، وهذا مقصود.")
         ).forEach { line ->
             Row(Modifier.fillMaxWidth()) {
                 Text("•  ", style = MaterialTheme.typography.bodyMedium)
@@ -75,29 +76,29 @@ fun AboutScreen(viewModel: SettingsViewModel = hiltViewModel()) {
         }
 
         HorizontalDivider(Modifier.padding(vertical = 14.dp))
-        Text("الروابط", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(Tr.t("الروابط"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Button(onClick = { open(RELEASES_URL) }, modifier = Modifier.fillMaxWidth()) {
-            Text("أحدث إصدار")
+            Text(Tr.t("أحدث إصدار"))
         }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(onClick = { open(ISSUES_URL) }, modifier = Modifier.fillMaxWidth()) {
-            Text("إرسال ملاحظة أو مشكلة")
+            Text(Tr.t("إرسال ملاحظة أو مشكلة"))
         }
         Spacer(Modifier.height(6.dp))
         OutlinedButton(onClick = { open(REPO_URL) }, modifier = Modifier.fillMaxWidth()) {
-            Text("الشيفرة المصدرية")
+            Text(Tr.t("الشيفرة المصدرية"))
         }
 
         HorizontalDivider(Modifier.padding(vertical = 14.dp))
         Text(
-            "يعتمد التطبيق على yt-dlp و FFmpeg و Media3 و Jetpack Compose، وكلها مفتوحة المصدر بتراخيصها الأصلية.",
+            Tr.t("يعتمد التطبيق على yt-dlp و FFmpeg و Media3 و Jetpack Compose، وكلها مفتوحة المصدر بتراخيصها الأصلية."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "تطوير sayho974",
+            Tr.t("تطوير sayho974"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

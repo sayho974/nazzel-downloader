@@ -1,5 +1,6 @@
 package com.sayho.sayload.data
 
+import com.sayho.sayload.i18n.Tr
 data class FormatOption(
     val id: String,
     val kind: String,          // VIDEO / AUDIO
@@ -56,10 +57,12 @@ data class PlaylistInfo(
     val total: Int = 0
 )
 
-enum class PlaylistSort(val label: String) {
+enum class PlaylistSort(private val arabicLabel: String) {
     NEWEST("الأحدث أولاً"),
     OLDEST("الأقدم أولاً"),
-    VIEWS("الأكثر مشاهدة")
+    VIEWS("الأكثر مشاهدة");
+
+    val label: String get() = Tr.t(arabicLabel)
 }
 
 data class DownloadOptions(

@@ -1,5 +1,6 @@
 package com.sayho.sayload.download
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import android.util.Log
 import com.sayho.sayload.data.DownloadEngine
@@ -137,7 +138,7 @@ class DownloadQueue @Inject constructor(
             onlyWhileCharging = onlyWhileCharging
         )
         val id = dao.insert(entity)
-        if (duplicate > 0) _messages.tryEmit("الملف \"${info.title}\" محمّل بالفعل في المكتبة")
+        if (duplicate > 0) _messages.tryEmit(Tr.f("الملف \"%s\Tr.t(" محمّل بالفعل في المكتبة"), info.title))
         pump()
         return id
     }
@@ -326,7 +327,7 @@ class DownloadQueue @Inject constructor(
             dao.update(
                 task.copy(
                     status = DownloadStatus.FAILED,
-                    error = "المساحة غير كافية. حرّر مساحة ثم أعد المحاولة."
+                    error = Tr.t("المساحة غير كافية. حرّر مساحة ثم أعد المحاولة.")
                 )
             )
             jobs.remove(task.id)
@@ -399,7 +400,7 @@ class DownloadQueue @Inject constructor(
                 durationMs = durationMs
             )
             if (item == null) {
-                dao.update(task.copy(status = DownloadStatus.FAILED, error = "تعذّر حفظ الملف في المكتبة"))
+                dao.update(task.copy(status = DownloadStatus.FAILED, error = Tr.t("تعذّر حفظ الملف في المكتبة")))
             } else {
                 dao.update(
                     task.copy(
@@ -413,7 +414,7 @@ class DownloadQueue @Inject constructor(
                         finishedAt = System.currentTimeMillis()
                     )
                 )
-                _messages.tryEmit("تم تحميل: ${task.title}")
+                _messages.tryEmit(Tr.f("تم تحميل: %s", task.title))
             }
             tempDir.deleteRecursively()
         } catch (e: YoutubeDL.CanceledException) {

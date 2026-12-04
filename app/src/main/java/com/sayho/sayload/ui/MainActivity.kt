@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui
 
+import com.sayho.sayload.i18n.Tr
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -109,8 +110,8 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(tab.icon, contentDescription = tab.label) },
-                        label = { Text(tab.label) }
+                        icon = { Icon(tab.icon, contentDescription = Tr.t(tab.label)) },
+                        label = { Text(Tr.t(tab.label)) }
                     )
                 }
             }

@@ -1,5 +1,6 @@
 package com.sayho.sayload.data
 
+import com.sayho.sayload.i18n.Tr
 import java.io.File
 
 object FileNamer {
@@ -28,8 +29,8 @@ object FileNamer {
     }
 
     fun formatBytes(bytes: Long): String {
-        if (bytes <= 0) return "غير معروف"
-        val units = listOf("بايت", "ك.ب", "م.ب", "ج.ب")
+        if (bytes <= 0) return Tr.t("غير معروف")
+        val units = listOf(Tr.t("بايت"), Tr.t("ك.ب"), Tr.t("م.ب"), Tr.t("ج.ب"))
         var value = bytes.toDouble()
         var unit = 0
         while (value >= 1024 && unit < units.lastIndex) {
@@ -47,5 +48,5 @@ object FileNamer {
         return if (h > 0) String.format("%d:%02d:%02d", h, m, s) else String.format("%d:%02d", m, s)
     }
 
-    fun formatSpeed(bytesPerSecond: Long): String = formatBytes(bytesPerSecond) + "/ث"
+    fun formatSpeed(bytesPerSecond: Long): String = formatBytes(bytesPerSecond) + Tr.t("/ث")
 }

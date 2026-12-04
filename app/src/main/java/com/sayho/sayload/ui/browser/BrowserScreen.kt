@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.browser
 
+import com.sayho.sayload.i18n.Tr
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.ViewGroup
@@ -67,7 +68,7 @@ private data class BrowserTab(val id: String, val url: String, var title: String
 @Composable
 fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val tabs = remember { mutableStateListOf(BrowserTab("t1", "https://m.youtube.com", "الرئيسية")) }
+    val tabs = remember { mutableStateListOf(BrowserTab("t1", "https://m.youtube.com", Tr.t("الرئيسية"))) }
     var activeId by remember { mutableStateOf("t1") }
     var address by remember { mutableStateOf("https://m.youtube.com") }
     var reloadKey by remember { mutableStateOf(0) }
@@ -118,19 +119,19 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 onValueChange = { address = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                placeholder = { Text("عنوان الموقع أو رابط") }
+                placeholder = { Text(Tr.t("عنوان الموقع أو رابط")) }
             )
             IconButton(onClick = { openUrl(address) }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "انتقال")
+                Icon(Icons.Filled.Refresh, contentDescription = Tr.t("انتقال"))
             }
             IconButton(onClick = { viewModel.toggleBookmark(currentUrl, pageTitle) }) {
                 Icon(
                     if (isBookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "حفظ في المفضلة"
+                    contentDescription = Tr.t("حفظ في المفضلة")
                 )
             }
             IconButton(onClick = { showPanel = true }) {
-                Icon(Icons.Outlined.History, contentDescription = "السجل والمفضلة")
+                Icon(Icons.Outlined.History, contentDescription = Tr.t("السجل والمفضلة"))
             }
         }
 
@@ -159,13 +160,13 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                     tabs.firstOrNull()?.let { activeId = it.id }
                                 }
                             }
-                        ) { Icon(Icons.Filled.Close, contentDescription = "إغلاق") }
+                        ) { Icon(Icons.Filled.Close, contentDescription = Tr.t("إغلاق")) }
                     }
                 )
             }
             item {
                 IconButton(onClick = { newTab("https://m.youtube.com") }) {
-                    Icon(Icons.Filled.Add, contentDescription = "تبويب جديد")
+                    Icon(Icons.Filled.Add, contentDescription = Tr.t("تبويب جديد"))
                 }
             }
         }
@@ -237,7 +238,7 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Filled.Download, contentDescription = null)
-                    Text(" تحميل", style = MaterialTheme.typography.labelLarge)
+                    Text(Tr.t(" تحميل"), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -261,27 +262,27 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 ) {
                     TextButton(onClick = { panelTab = 0 }) {
                         Text(
-                            "سجل التصفح",
+                            Tr.t("سجل التصفح"),
                             color = if (panelTab == 0) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     TextButton(onClick = { panelTab = 1 }) {
                         Text(
-                            "المفضلة",
+                            Tr.t("المفضلة"),
                             color = if (panelTab == 1) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Spacer(Modifier.weight(1f))
                     if (panelTab == 0 && history.isNotEmpty()) {
-                        TextButton(onClick = viewModel::clearBrowse) { Text("مسح الكل") }
+                        TextButton(onClick = viewModel::clearBrowse) { Text(Tr.t("مسح الكل")) }
                     }
                 }
                 if (panelTab == 0) {
                     if (history.isEmpty()) {
                         Text(
-                            "لا يوجد سجل تصفح بعد",
+                            Tr.t("لا يوجد سجل تصفح بعد"),
                             modifier = Modifier.padding(16.dp),
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -315,7 +316,7 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                         )
                                     }
                                     IconButton(onClick = { viewModel.removeBrowse(item.url) }) {
-                                        Icon(Icons.Filled.Close, contentDescription = "حذف")
+                                        Icon(Icons.Filled.Close, contentDescription = Tr.t("حذف"))
                                     }
                                 }
                             }
@@ -324,7 +325,7 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                 } else {
                     if (bookmarks.isEmpty()) {
                         Text(
-                            "لا توجد صفحات محفوظة بعد",
+                            Tr.t("لا توجد صفحات محفوظة بعد"),
                             modifier = Modifier.padding(16.dp),
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -358,7 +359,7 @@ fun BrowserScreen(viewModel: HomeViewModel = hiltViewModel()) {
                                         )
                                     }
                                     IconButton(onClick = { viewModel.removeBookmark(item.url) }) {
-                                        Icon(Icons.Filled.Close, contentDescription = "حذف")
+                                        Icon(Icons.Filled.Close, contentDescription = Tr.t("حذف"))
                                     }
                                 }
                             }

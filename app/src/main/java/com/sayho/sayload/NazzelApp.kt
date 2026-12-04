@@ -18,6 +18,9 @@ class NazzelApp : Application(), Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var settingsRepository: com.sayho.sayload.data.SettingsRepository
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -25,6 +28,11 @@ class NazzelApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            settingsRepository.settings.collect { settings ->
+                com.sayho.sayload.i18n.Tr.lang = settings.language
+            }
+        }
         // The download engine (yt-dlp + FFmpeg) is initialised lazily in the background so the
         // first screen and the share sheet stay fast.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

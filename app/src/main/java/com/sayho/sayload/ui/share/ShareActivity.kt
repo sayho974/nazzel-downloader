@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.share
 
+import com.sayho.sayload.i18n.Tr
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -53,7 +54,7 @@ class ShareActivity : ComponentActivity() {
             LaunchedEffect(Unit) { viewModel.handleIntent(intent) }
             LaunchedEffect(state.finished) {
                 if (state.finished) {
-                    Toast.makeText(this@ShareActivity, "بدأ التحميل", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@ShareActivity, Tr.t("بدأ التحميل"), Toast.LENGTH_SHORT).show()
                     finish()
                 }
             }
@@ -111,7 +112,7 @@ private fun ShareSheet(
                     .padding(bottom = 8.dp)
             ) {
                 Text(
-                    "تحميل بواسطة نزّل",
+                    Tr.t("تحميل بواسطة نزّل"),
                     modifier = Modifier.padding(start = 16.dp, top = 12.dp),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
@@ -125,7 +126,7 @@ private fun ShareSheet(
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
                         Text(
-                            "جارٍ تحليل الرابط...",
+                            Tr.t("جارٍ تحليل الرابط..."),
                             modifier = Modifier.padding(top = 12.dp),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -146,12 +147,12 @@ private fun ShareSheet(
 
                     else -> Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            state.error ?: "رابط غير مدعوم",
+                            state.error ?: Tr.t("رابط غير مدعوم"),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium
                         )
-                        TextButton(onClick = onRetry) { Text("إعادة المحاولة") }
-                        TextButton(onClick = onOpenApp) { Text("فتح التطبيق") }
+                        TextButton(onClick = onRetry) { Text(Tr.t("إعادة المحاولة")) }
+                        TextButton(onClick = onOpenApp) { Text(Tr.t("فتح التطبيق")) }
                     }
                 }
             }

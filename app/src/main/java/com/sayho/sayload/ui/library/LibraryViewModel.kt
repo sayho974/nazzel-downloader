@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.library
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,11 +24,13 @@ import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 
-enum class LibrarySort(val label: String) {
+enum class LibrarySort(private val arabicLabel: String) {
     NEWEST("الأحدث"),
     OLDEST("الأقدم"),
     NAME("الاسم"),
-    SIZE("الحجم")
+    SIZE("الحجم");
+
+    val label: String get() = Tr.t(arabicLabel)
 }
 
 @HiltViewModel
@@ -122,7 +125,7 @@ class LibraryViewModel @Inject constructor(
         val resolved = if (item.uri == path) item else item.copy(uri = path)
         val intent = shareIntent(resolved).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching {
-            context.startActivity(Intent.createChooser(intent, "مشاركة").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(intent, Tr.t("مشاركة")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 

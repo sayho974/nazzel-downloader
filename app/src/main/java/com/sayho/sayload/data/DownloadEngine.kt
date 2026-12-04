@@ -1,5 +1,6 @@
 package com.sayho.sayload.data
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -47,7 +48,7 @@ class DownloadEngine @Inject constructor(
         runCatching {
             ensureInitialized()
             val status = YoutubeDL.getInstance().updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
-            if (status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) "المحرك محدّث بالفعل" else "تم تحديث المحرك"
+            if (status == YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE) Tr.t("المحرك محدّث بالفعل") else Tr.t("تم تحديث المحرك")
         }
     }
 
@@ -63,7 +64,7 @@ class DownloadEngine @Inject constructor(
                 .addOption("--flat-playlist")
             val response = YoutubeDL.getInstance().execute(request, null, null)
             val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                ?: throw IllegalStateException("لم يرجع المحرك أي بيانات")
+                ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
             parseMedia(url, JSONObject(json))
         }.recoverCatching { throw IllegalStateException(arabicError(it))
         }
@@ -88,7 +89,7 @@ class DownloadEngine @Inject constructor(
                 .addOption("--flat-playlist")
             val response = YoutubeDL.getInstance().execute(request, null, null)
             val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                ?: throw IllegalStateException("لم يرجع المحرك أي نتائج")
+                ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي نتائج"))
             val all = parsePlaylist(target, JSONObject(json)).entries
             val filtered = when (duration) {
                 "SHORT" -> all.filter { it.durationSec in 1..239 }
@@ -124,7 +125,7 @@ class DownloadEngine @Inject constructor(
                 .addOption("--flat-playlist")
             val response = YoutubeDL.getInstance().execute(request, null, null)
             val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                ?: throw IllegalStateException("لم يرجع المحرك أي بيانات")
+                ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
             parsePlaylist(url, JSONObject(json))
         }.recoverCatching { throw IllegalStateException(arabicError(it)) }
     }
@@ -137,7 +138,7 @@ class DownloadEngine @Inject constructor(
             return MediaInfo(
                 url = url,
                 id = root.optString("id"),
-                title = root.optString("title", "قائمة"),
+                title = root.optString("title", Tr.t("قائمة")),
                 thumbnail = firstThumbnail(root),
                 uploader = root.optString("uploader").ifBlank { root.optString("channel") },
                 webpageUrl = root.optString("webpage_url", url),
@@ -231,7 +232,7 @@ class DownloadEngine @Inject constructor(
         return MediaInfo(
             url = url,
             id = root.optString("id"),
-            title = root.optString("title", "بدون عنوان"),
+            title = root.optString("title", Tr.t("بدون عنوان")),
             thumbnail = firstThumbnail(root),
             durationSec = duration,
             uploader = root.optString("uploader").ifBlank { root.optString("channel") },
@@ -298,7 +299,7 @@ class DownloadEngine @Inject constructor(
                 if (videoUrl.isBlank()) continue
                 list += PlaylistEntry(
                     id = e.optString("id"),
-                    title = e.optString("title", "بدون عنوان"),
+                    title = e.optString("title", Tr.t("بدون عنوان")),
                     url = videoUrl,
                     durationSec = e.optLong("duration", 0),
                     thumbnail = firstThumbnail(e),
@@ -310,7 +311,7 @@ class DownloadEngine @Inject constructor(
         }
         val isChannel = root.has("channel") || root.has("channel_id") || root.optString("_type") == "playlist" && root.optString("ie_key") == "YoutubeTab"
         return PlaylistInfo(
-            title = root.optString("title", "قائمة التشغيل"),
+            title = root.optString("title", Tr.t("قائمة التشغيل")),
             url = url,
             isChannel = isChannel,
             entries = list,
@@ -385,7 +386,7 @@ class DownloadEngine @Inject constructor(
             ?.filter { it.isFile && it.length() > 0 && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
             ?.filter { !it.extension.lowercase().matches(Regex("(srt|vtt|ass|jpg|png|webp|description|json)")) }
             ?.maxByOrNull { it.length() }
-            ?: throw IllegalStateException("لم يتم إنشاء الملف. جرّب جودة أخرى.")
+            ?: throw IllegalStateException(Tr.t("لم يتم إنشاء الملف. جرّب جودة أخرى."))
         return produced
     }
 
@@ -398,27 +399,27 @@ class DownloadEngine @Inject constructor(
         val original = t.message ?: ""
         return when {
             raw.contains("unsupported url") || raw.contains("no suitable") ->
-                "الرابط غير مدعوم أو غير صالح."
+                Tr.t("الرابط غير مدعوم أو غير صالح.")
             raw.contains("private video") || raw.contains("private") ->
-                "هذا الفيديو خاص ولا يمكن تحميله."
+                Tr.t("هذا الفيديو خاص ولا يمكن تحميله.")
             raw.contains("age") && raw.contains("confirm") ->
-                "الفيديو مقيّد بالعمر ويحتاج تسجيل دخول."
+                Tr.t("الفيديو مقيّد بالعمر ويحتاج تسجيل دخول.")
             raw.contains("sign in") || raw.contains("login") || raw.contains("cookies") ->
-                "المحتوى يحتاج تسجيل دخول. سجّل الدخول من المتصفح المدمج ثم أعد المحاولة."
+                Tr.t("المحتوى يحتاج تسجيل دخول. سجّل الدخول من المتصفح المدمج ثم أعد المحاولة.")
             raw.contains("not available in your country") || raw.contains("geo") ->
-                "المحتوى محجوب جغرافياً."
+                Tr.t("المحتوى محجوب جغرافياً.")
             raw.contains("http error 429") || raw.contains("too many requests") ->
-                "المنصة حدّت الطلبات مؤقتاً (429). جرّب بعد قليل أو قلّل التحميلات المتزامنة."
+                Tr.t("المنصة حدّت الطلبات مؤقتاً (429). جرّب بعد قليل أو قلّل التحميلات المتزامنة.")
             raw.contains("unable to download") || raw.contains("connection") || raw.contains("timed out") ||
                 raw.contains("unable to resolve host") ->
-                "تعذّر الاتصال بالشبكة. تحقق من الإنترنت وأعد المحاولة."
+                Tr.t("تعذّر الاتصال بالشبكة. تحقق من الإنترنت وأعد المحاولة.")
             raw.contains("requested format") ->
-                "الجودة المطلوبة غير متاحة لهذا الفيديو. اختر جودة أخرى."
+                Tr.t("الجودة المطلوبة غير متاحة لهذا الفيديو. اختر جودة أخرى.")
             raw.contains("live event") || raw.contains("is live") ->
-                "البث المباشر غير مدعوم للتحميل."
-            raw.contains("memory") -> "الذاكرة غير كافية لمعالجة هذا الملف."
-            original.isNotBlank() -> "فشل التحميل: " + original.take(240)
-            else -> "فشل غير معروف. جرّب تحديث محرك التحميل من الإعدادات."
+                Tr.t("البث المباشر غير مدعوم للتحميل.")
+            raw.contains("memory") -> Tr.t("الذاكرة غير كافية لمعالجة هذا الملف.")
+            original.isNotBlank() -> Tr.t("فشل التحميل: ") + original.take(240)
+            else -> Tr.t("فشل غير معروف. جرّب تحديث محرك التحميل من الإعدادات.")
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.home
 
+import com.sayho.sayload.i18n.Tr
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -123,7 +124,7 @@ class HomeViewModel @Inject constructor(
             result.onSuccess { info ->
                 _state.update { it.copy(analyzing = false, info = info, url = url) }
             }.onFailure { t ->
-                _state.update { it.copy(analyzing = false, error = t.message ?: "فشل التحليل") }
+                _state.update { it.copy(analyzing = false, error = t.message ?: Tr.t("فشل التحليل")) }
             }
         }
     }
@@ -165,7 +166,7 @@ class HomeViewModel @Inject constructor(
                     _state.update { it.copy(searching = false, searchResults = entries) }
                 }
                 .onFailure { t ->
-                    _state.update { it.copy(searching = false, error = t.message ?: "تعذّر البحث") }
+                    _state.update { it.copy(searching = false, error = t.message ?: Tr.t("تعذّر البحث")) }
                 }
         }
     }
@@ -192,7 +193,7 @@ class HomeViewModel @Inject constructor(
                 onlyWhileCharging = options.onlyWhileCharging
             )
             DownloadService.start(context)
-            _state.update { it.copy(busy = false, message = "بدأ التحميل", info = null, url = "") }
+            _state.update { it.copy(busy = false, message = Tr.t("بدأ التحميل"), info = null, url = "") }
         }
     }
 
@@ -222,7 +223,7 @@ class HomeViewModel @Inject constructor(
             val format = info.bestVideo() ?: info.videoFormats().firstOrNull() ?: return@launch
             queue.enqueue(info, format)
             DownloadService.start(context)
-            _state.update { it.copy(message = "بدأ التحميل: ${entry.title}") }
+            _state.update { it.copy(message = Tr.f("بدأ التحميل: %s", entry.title)) }
         }
     }
 

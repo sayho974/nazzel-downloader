@@ -1,5 +1,6 @@
 package com.sayho.sayload.download
 
+import com.sayho.sayload.i18n.Tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -80,13 +81,13 @@ class DownloadService : LifecycleService() {
         val overall = if (tasks.isEmpty()) 0 else (tasks.sumOf { it.progress.toDouble() } / tasks.size * 100).toInt()
         val speed = running.sumOf { it.speedBps }
         val title = when {
-            running.isEmpty() && tasks.any { it.status == DownloadStatus.WAITING_NETWORK } -> "بانتظار الشبكة"
-            running.isEmpty() -> "التحميلات في الانتظار"
+            running.isEmpty() && tasks.any { it.status == DownloadStatus.WAITING_NETWORK } -> Tr.t("بانتظار الشبكة")
+            running.isEmpty() -> Tr.t("التحميلات في الانتظار")
             running.size == 1 -> running.first().title
-            else -> "جارٍ تحميل ${running.size} ملفات"
+            else -> Tr.f("جارٍ تحميل %s ملفات", running.size)
         }
-        val text = if (running.isEmpty()) "اضغط للتفاصيل"
-        else "التقدم $overall٪ • ${FileNamer.formatSpeed(speed)}"
+        val text = if (running.isEmpty()) Tr.t("اضغط للتفاصيل")
+        else Tr.f("التقدم %s٪ • %s", overall, FileNamer.formatSpeed(speed))
 
         val contentIntent = PendingIntent.getActivity(
             this, 0,
@@ -102,9 +103,9 @@ class DownloadService : LifecycleService() {
             .setOngoing(true)
             .setContentIntent(contentIntent)
             .setProgress(100, overall.coerceIn(0, 100), running.isEmpty())
-            .addAction(0, "إيقاف", servicePending(ACTION_PAUSE, 1))
-            .addAction(0, "استئناف", servicePending(ACTION_RESUME, 2))
-            .addAction(0, "إلغاء", servicePending(ACTION_CANCEL, 3))
+            .addAction(0, Tr.t("إيقاف"), servicePending(ACTION_PAUSE, 1))
+            .addAction(0, Tr.t("استئناف"), servicePending(ACTION_RESUME, 2))
+            .addAction(0, Tr.t("إلغاء"), servicePending(ACTION_CANCEL, 3))
 
         if (running.size == 1) {
             val task = running.first()
@@ -121,8 +122,8 @@ class DownloadService : LifecycleService() {
     private fun createChannel() {
         val manager = getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
-            val channel = NotificationChannel(CHANNEL_ID, "التحميلات", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "تقدم التحميل والتحكم فيه"
+            val channel = NotificationChannel(CHANNEL_ID, Tr.t("التحميلات"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = Tr.t("تقدم التحميل والتحكم فيه")
                 setShowBadge(false)
             }
             manager.createNotificationChannel(channel)

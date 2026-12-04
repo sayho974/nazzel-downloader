@@ -1,5 +1,6 @@
 package com.sayho.sayload.ui.player
 
+import com.sayho.sayload.i18n.Tr
 import android.app.PictureInPictureParams
 import android.net.Uri
 import android.os.Build
@@ -53,7 +54,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uri = intent.getStringExtra("uri")
-        val title = intent.getStringExtra("title") ?: "تشغيل"
+        val title = intent.getStringExtra("title") ?: Tr.t("تشغيل")
         val mime = intent.getStringExtra("mime")
 
         if (uri != null) {
@@ -150,9 +151,9 @@ private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit, onPi
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "رجوع") }
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = Tr.t("رجوع")) }
             IconButton(onClick = onPip) {
-                Icon(Icons.Filled.PictureInPictureAlt, contentDescription = "نافذة عائمة")
+                Icon(Icons.Filled.PictureInPictureAlt, contentDescription = Tr.t("نافذة عائمة"))
             }
             Text(
                 title,
@@ -174,7 +175,7 @@ private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit, onPi
                     }
                 )
             } else {
-                Text("تعذّر تشغيل الملف", modifier = Modifier.align(Alignment.Center))
+                Text(Tr.t("تعذّر تشغيل الملف"), modifier = Modifier.align(Alignment.Center))
             }
         }
 
@@ -196,7 +197,7 @@ private fun PlayerUi(title: String, player: ExoPlayer?, onBack: () -> Unit, onPi
                 }) {
                     Icon(
                         if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = "تشغيل/إيقاف"
+                        contentDescription = Tr.t("تشغيل/إيقاف")
                     )
                 }
                 Text(
