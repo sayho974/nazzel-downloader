@@ -296,24 +296,30 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         val formatsArray = root.optJSONArray("formats")
 
         var bestAudioSize = 0L
-        var bestAudioBitrate = 0
+        var bestAudioId = ""
         if (formatsArray != null) {
+            var bestAudioScore = -1
             for (i in 0 until formatsArray.length()) {
                 val f = formatsArray.optJSONObject(i) ?: continue
                 val vcodec = f.optString("vcodec", "none")
                 val acodec = f.optString("acodec", "none")
                 if (vcodec == "none" && acodec != "none") {
-                    val size = f.optLong("filesize", 0).takeIf { it > 0 } ?: f.optLong("filesize_approx", 0)
-                    if (size > bestAudioSize) {
+                    val size = f.optLong("filesize", 0).takeIf { it > 0 }
+                        ?: f.optLong("filesize_approx", 0).takeIf { it > 0 }
+                        ?: estimateVideoSize(f, duration)
+                    val abr = f.optInt("abr", 0).let { if (it > 0) it else f.optInt("tbr", 0) }
+                    val score = abr + (if (f.optString("ext") == "m4a") 10000 else 0)
+                    if (score > bestAudioScore) {
+                        bestAudioScore = score
                         bestAudioSize = size
-                        bestAudioBitrate = f.optInt("abr", 0).let { if (it > 0) it else f.optInt("tbr", 0) }
+                        bestAudioId = f.optString("format_id")
                     }
                 }
             }
         }
 
         if (formatsArray != null) {
-            // video: keep the best stream for every height
+            // video: keep one consistent stream for every height (video-only, h264/mp4 first)
             val byHeight = LinkedHashMap<Int, JSONObject>()
             for (i in 0 until formatsArray.length()) {
                 val f = formatsArray.optJSONObject(i) ?: continue
@@ -327,17 +333,26 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                 val size = f.optLong("filesize", 0).takeIf { it > 0 }
                     ?: f.optLong("filesize_approx", 0).takeIf { it > 0 }
                     ?: estimateVideoSize(f, duration)
-                val totalSize = if (size > 0 && bestAudioSize > 0) size + bestAudioSize else size
+                val hasAudio = f.optString("acodec", "none") != "none"
+                val totalSize = if (size > 0 && !hasAudio && bestAudioSize > 0) size + bestAudioSize else size
+                val id = f.optString("format_id")
+                val selector = when {
+                    id.isBlank() -> "bv*[height<=$height]+ba/b[height<=$height]"
+                    hasAudio -> "$id/b[height<=$height]"
+                    bestAudioId.isNotBlank() -> "$id+$bestAudioId/$id+ba/b[height<=$height]"
+                    else -> "$id+ba/b[height<=$height]"
+                }
+                val codec = f.optString("vcodec").substringBefore('.').uppercase()
                 formats += FormatOption(
-                    id = f.optString("format_id"),
+                    id = id,
                     kind = "VIDEO",
                     label = labelFor(height, f.optInt("fps", 0)),
                     ext = "mp4",
                     height = height,
                     bitrateKbps = f.optInt("tbr", 0),
                     sizeBytes = totalSize,
-                    selector = "bv*[height<=$height]+ba/b[height<=$height]",
-                    note = f.optString("format_note")
+                    selector = selector,
+                    note = codec
                 )
             }
         }
@@ -395,10 +410,11 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     }
 
     private fun scoreFormat(f: JSONObject): Int {
-        var score = f.optInt("tbr", 0)
-        if (f.optString("ext") == "mp4") score += 10000
+        var score = minOf(f.optInt("tbr", 0), 4000)
         val vcodec = f.optString("vcodec")
-        if (vcodec.startsWith("avc")) score += 5000
+        if (vcodec.startsWith("avc")) score += 100000
+        if (f.optString("ext") == "mp4") score += 20000
+        if (f.optString("acodec", "none") == "none") score += 5000 // video-only: pairs with the same audio everywhere
         return score
     }
 
