@@ -82,7 +82,8 @@ class DownloadEngine @Inject constructor(
         runCatching {
             ensureInitialized()
             val prefix = if (sort == "DATE") "ytsearchdate" else "ytsearch"
-            val fetchCount = if (duration == "ALL") limit else limit * 2
+            val wanted = if (duration == "ALL") limit else limit * 2
+            val fetchCount = if (start > 1) start + wanted - 1 else wanted
             val target = "$prefix$fetchCount:$query"
             val request = YoutubeDLRequest(target)
                 .addOption("--dump-single-json")
