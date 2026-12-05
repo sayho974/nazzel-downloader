@@ -48,6 +48,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,6 +78,7 @@ private val siteShortcuts = listOf(
 private val searchTabs = listOf(
     "ALL" to "الكل",
     "LISTS" to "القوائم",
+    "CHANNELS" to "القنوات",
     "GOOGLE" to "Google",
     "TIKTOK" to "Tiktok",
     "FACEBOOK" to "Facebook",
@@ -308,7 +311,7 @@ fun LazyListScope.searchHub(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
                         .clickable {
-                            if (key == "ALL" || key == "LISTS") {
+                            if (key == "ALL" || key == "LISTS" || key == "CHANNELS") {
                                 viewModel.setSearchTab(key)
                             } else if (state.searchQuery.isNotBlank()) {
                                 BrowserBus.open(externalSearchUrl(key, state.searchQuery.trim()))
@@ -334,6 +337,44 @@ fun LazyListScope.searchHub(
         }
     }
 
+    if (state.searchTab == "CHANNELS") {
+        if (state.channelsLoading) {
+            item { com.sayho.sayload.ui.components.SkeletonRows(4) }
+        }
+        items(state.channels) { channel ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        navController.navigate("playlist?url=" + android.net.Uri.encode(channel.url))
+                    }
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Thumbnail(channel.thumbnail, Modifier.size(48.dp), corner = 24)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        channel.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (channel.subscribers > 0) {
+                        Text(
+                            formatCount(channel.subscribers) + " " + Tr.t("مشترك"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Icon(Icons.Filled.ArrowForward, contentDescription = Tr.t("فتح القناة"), tint = SayOrange)
+            }
+        }
+        return
+    }
+
     if (state.searchTab == "LISTS") {
         if (state.listsLoading) {
             item { com.sayho.sayload.ui.components.SkeletonRows(5) }
@@ -355,16 +396,25 @@ fun LazyListScope.searchHub(
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Thumbnail(channel.thumbnail, Modifier.size(56.dp), corner = 28)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(channel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (channel.subscribers > 0) {
-                        Text(
-                            formatCount(channel.subscribers) + (if (Tr.lang == "ar") " مشترك" else " subscribers"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            navController.navigate("playlist?url=" + android.net.Uri.encode(channel.url))
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Thumbnail(channel.thumbnail, Modifier.size(56.dp), corner = 28)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(channel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (channel.subscribers > 0) {
+                            Text(
+                                formatCount(channel.subscribers) + (if (Tr.lang == "ar") " مشترك" else " subscribers"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -509,6 +559,7 @@ private fun VideoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .semantics { contentDescription = "نتيجة" }
             .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top
