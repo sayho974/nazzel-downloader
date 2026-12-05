@@ -65,7 +65,8 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
 
     Column(Modifier.fillMaxSize()) {
         Text(
-            state.playlist?.title ?: Tr.t("قائمة التشغيل"),
+            state.playlist?.title?.takeIf { it.isNotBlank() }
+                ?: if (state.playlist?.isChannel == true) Tr.t("قناة") else Tr.t("قائمة التشغيل"),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
@@ -122,6 +123,13 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
         }
 
         val entries = state.visibleEntries()
+        if (entries.isEmpty()) {
+            EmptyState(
+                Tr.t("لا توجد فيديوهات"),
+                Tr.t("لم نتمكن من قراءة فيديوهات هذه القناة. اضغط رجوع ثم افتحها مرة أخرى.")
+            )
+            return@Column
+        }
         Text(
             Tr.f("المحدد: %s من %s", state.selected.size, entries.size),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
