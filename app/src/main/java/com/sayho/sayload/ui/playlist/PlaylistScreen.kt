@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -202,22 +203,63 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
     if (showDownloadSheet) {
         ModalBottomSheet(onDismissRequest = { showDownloadSheet = false }) {
             Column(Modifier.padding(16.dp)) {
+                // real sizes: one small player request per selected item, four at a time
+                LaunchedEffect(Unit) { viewModel.loadSizes() }
                 Text(Tr.t("جودة التحميل للمحدد"), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(8.dp))
+                val chosen = state.visibleEntries().filter { state.selected.contains(it.id) }
+                val known = chosen.mapNotNull { state.sizes[it.id] }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("360p", "720p", "1080p", "2160p").forEach { option ->
+                        val h = option.removeSuffix("p").toIntOrNull() ?: 0
+                        val total = known.sumOf { it.bytesFor(h) }
                         FilterChip(
                             selected = quality == option && !audioOnly,
                             onClick = { quality = option; audioOnly = false },
-                            label = { Text(option) }
+                            label = {
+                                Column {
+                                    Text(option)
+                                    if (total > 0L) {
+                                        Text(sizeLabel(total), style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
                         )
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = audioOnly, onClick = { audioOnly = true }, label = { Text(Tr.t("صوت فقط")) })
+                    val audioTotal = known.sumOf { it.audioBytes }
+                    FilterChip(
+                        selected = audioOnly,
+                        onClick = { audioOnly = true },
+                        label = {
+                            Column {
+                                Text(Tr.t("صوت فقط"))
+                                if (audioTotal > 0L) {
+                                    Text(sizeLabel(audioTotal), style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    )
                     FilterChip(selected = isPrivate, onClick = { isPrivate = !isPrivate }, label = { Text(Tr.t("مكتبة خاصة")) })
                 }
+                Spacer(Modifier.height(8.dp))
+                val pickedHeight = quality.removeSuffix("p").toIntOrNull() ?: 0
+                val pickedTotal = if (audioOnly) known.sumOf { it.audioBytes } else known.sumOf { it.bytesFor(pickedHeight) }
+                val unknown = chosen.size - known.size
+                Text(
+                    when {
+                        state.sizesTotal > state.sizesDone ->
+                            Tr.f("جارٍ حساب الحجم... %s من %s", state.sizesDone, state.sizesTotal)
+                        known.isEmpty() -> Tr.t("الحجم غير معروف لهذه العناصر")
+                        unknown > 0 ->
+                            Tr.f("الحجم التقريبي %s • %s عنصر بدون حجم معروف", sizeLabel(pickedTotal), unknown)
+                        else -> Tr.f("الحجم التقريبي %s", sizeLabel(pickedTotal))
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
@@ -253,4 +295,11 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
             dismissButton = { TextButton(onClick = { showRangeDialog = false }) { Text(Tr.t("إلغاء")) } }
         )
     }
+}
+
+private fun sizeLabel(bytes: Long): String {
+    if (bytes <= 0L) return ""
+    val mb = bytes / 1048576.0
+    return if (mb >= 1024.0) "≈ " + String.format(java.util.Locale.US, "%.1f GB", mb / 1024.0)
+    else "≈ " + String.format(java.util.Locale.US, "%.0f MB", mb)
 }
