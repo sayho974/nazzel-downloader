@@ -75,6 +75,10 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val homeReset by HomeBus.reset.collectAsStateWithLifecycle()
+    LaunchedEffect(homeReset) {
+        if (homeReset > 0) viewModel.clearSearch()
+    }
     val snackbar = remember { SnackbarHostState() }
     val searches by viewModel.searches.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
