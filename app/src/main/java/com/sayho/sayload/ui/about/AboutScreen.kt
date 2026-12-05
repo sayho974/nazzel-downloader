@@ -48,7 +48,7 @@ fun AboutScreen(viewModel: SettingsViewModel = hiltViewModel()) {
     ) {
         Text("SayLoad", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            Tr.f("الإصدار 1.0.8 (9) • محرك التحميل %s", engineVersion),
+            Tr.f("الإصدار 1.0.9 (10) • محرك التحميل %s", engineVersion),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
