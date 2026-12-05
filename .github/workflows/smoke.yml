@@ -1,0 +1,132 @@
+name: Smoke test
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/smoke.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build minified release (debug signed)
+        run: |
+          gradle --no-daemon :app:assembleRelease
+          cp app/build/outputs/apk/release/app-universal-release.apk smoke.apk
+          unzip -l smoke.apk | grep -E 'lib/(x86_64|arm64-v8a)/' | awk '{print $4}' | head -30
+
+      - name: Write smoke script
+        run: |
+          cat > smoke.sh <<'EOS'
+          #!/bin/bash
+          P=com.sayho.sayload
+          OUT=smoke-out; mkdir -p $OUT
+          adb install -r -g smoke.apk > $OUT/install.txt 2>&1; cat $OUT/install.txt
+          adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>&1 | head -2
+          adb shell settings put global window_animation_scale 0
+          adb logcat -c
+          dump(){ adb exec-out uiautomator dump /dev/tty 2>/dev/null; }
+          shot(){ adb exec-out screencap -p > $OUT/$1.png; dump > $OUT/$1.xml; }
+          find_xy(){ python3 -c '
+          import sys,re
+          x=sys.stdin.read(); t=sys.argv[1]
+          for m in re.finditer(r"<node [^>]*>",x):
+            n=m.group(0)
+            tx=re.search(r" text=\"([^\"]*)\"",n); cd=re.search(r"content-desc=\"([^\"]*)\"",n)
+            if t in ((tx.group(1) if tx else ""),(cd.group(1) if cd else "")):
+              b=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n); a=list(map(int,b.groups()))
+              print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+          ' "$1"; }
+          tap(){ xy=$(dump | find_xy "$1"); if [ -n "$xy" ]; then adb shell input tap $xy; echo "tapped $1 at $xy"; return 0; fi; echo "NOT FOUND: $1"; return 1; }
+          alive(){ if adb shell pidof $P >/dev/null; then echo "alive $1"; else echo "PROCESS DEAD $1"; fi; }
+          adb shell am start -n $P/.ui.splash.SplashActivity
+          sleep 12; shot 01-launch; alive launch
+          for t in "المتصفح" "التحميلات" "مكتبتي" "الإعدادات" "الرئيسية"; do
+            tap "$t"; sleep 4; shot "tab-$t"; alive "$t"
+          done
+          # search on home
+          xy=$(dump | python3 -c '
+          import sys,re
+          x=sys.stdin.read()
+          for m in re.finditer(r"<node [^>]*>",x):
+            n=m.group(0)
+            if "EditText" in n:
+              b=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n); a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
+          ')
+          echo "edit at: $xy"
+          if [ -n "$xy" ]; then
+            adb shell input tap $xy; sleep 2; shot 02-search-focus
+            adb shell input text 'lofi%shiphop'; sleep 1; adb shell input keyevent 66; sleep 15; shot 03-search-results
+          fi
+          alive search
+          adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
+          # share-in + download from each site
+          i=0
+          for u in "https://vimeo.com/76979871" "https://soundcloud.com/forss/flickermood" "https://www.facebook.com/facebook/videos/10153231379946729/" "https://www.youtube.com/watch?v=BaW_jenozKc" "https://archive.org/details/BigBuckBunny_124"; do
+            i=$((i+1)); echo "=== SITE $i $u"
+            adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$u" -n $P/.ui.share.ShareActivity
+            ok=0
+            for s in $(seq 1 24); do sleep 5; if dump | grep -q 'text="تنزيل"'; then ok=1; break; fi; done
+            shot "site$i-sheet"; echo "sheet-ready=$ok after $((s*5))s"
+            if [ $ok = 1 ]; then tap "تنزيل"; sleep 5; fi
+            alive "site$i"
+            adb shell input keyevent 4
+          done
+          adb shell am start -n $P/.ui.MainActivity --ez open_downloads true; sleep 5
+          for k in 1 2 3 4; do sleep 25; shot "downloads-$k"; done
+          adb logcat -d > $OUT/logcat.txt 2>&1
+          grep -n -E 'FATAL EXCEPTION|AndroidRuntime|ANR in|Process: com.sayho|SIGSEGV|Fatal signal' $OUT/logcat.txt | head -40 > $OUT/crashes.txt
+          adb shell 'find /sdcard -type f -mmin -60 -size +20k 2>/dev/null' > $OUT/files.txt; cat $OUT/files.txt
+          adb shell 'run-as com.sayho.sayload ls -R files 2>/dev/null | head -50' > $OUT/appfiles.txt
+          exit 0
+          EOS
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Emulator smoke
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash smoke.sh
+
+      - name: Publish results
+        if: always()
+        run: |
+          git config user.name smoke-bot
+          git config user.email smoke-bot@users.noreply.github.com
+          git checkout --orphan smoke-results
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p res && cp -r smoke-out/* res/ 2>/dev/null || true
+          git add res
+          git commit -m "smoke results" || true
+          git push -f origin smoke-results
