@@ -56,7 +56,9 @@ data class HomeUiState(
     val quickInfo: MediaInfo? = null,
     val quickError: String? = null,
     val selected: Set<String> = emptySet(),
-    val selectMode: Boolean = false
+    val selectMode: Boolean = false,
+    val channels: List<com.sayho.sayload.data.ChannelInfo> = emptyList(),
+    val channelsLoading: Boolean = false
 ) {
     val resultsMode: Boolean get() = searching || searchResults.isNotEmpty() || error != null && searchQuery.isNotBlank()
 }
@@ -218,15 +220,25 @@ class HomeViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val ch = engine.searchChannel(query).getOrNull()
-            if (ch != null && channelMatches(ch.name, query)) _state.update { it.copy(channel = ch) }
-        }
-        viewModelScope.launch {
             historyDao.addSearch(SearchHistoryEntity(query))
+            val started = System.currentTimeMillis()
             engine.search(query, _state.value.searchSort, _state.value.searchDuration)
                 .onSuccess { entries ->
-                    _state.update { it.copy(searching = false, searchResults = entries) }
-                    entries.firstOrNull()?.let { first -> viewModelScope.launch { delay(1500); runCatching { engine.prefetch(first.url) } } }
+                    val ms = System.currentTimeMillis() - started
+                    // the channel comes out of the same result set now, no second engine run
+                    val lead = entries.firstOrNull { it.channelUrl.isNotBlank() }
+                    val channel = if (lead != null && (channelMatches(lead.channelName, query) ||
+                            entries.count { it.channelUrl == lead.channelUrl } >= 2)
+                    ) {
+                        com.sayho.sayload.data.ChannelInfo(
+                            name = lead.channelName,
+                            url = lead.channelUrl,
+                            thumbnail = lead.thumbnail,
+                            subscribers = 0
+                        )
+                    } else null
+                    _state.update { it.copy(searching = false, searchResults = entries, channel = channel) }
+                    android.util.Log.i("SayLoad", "search ms=$ms results=${entries.size} engineRuns=1")
                 }
                 .onFailure { t ->
                     _state.update { it.copy(searching = false, error = t.message ?: Tr.t("تعذّر البحث")) }
@@ -254,6 +266,7 @@ class HomeViewModel @Inject constructor(
         it.copy(
             searchResults = emptyList(), searchQuery = "", suggestions = emptyList(), error = null,
             channel = null, lists = emptyList(), searchTab = "ALL", selected = emptySet(), selectMode = false,
+            channels = emptyList(), channelsLoading = false,
             url = "", info = null, quickEntry = null, quickInfo = null, quickError = null
         )
     }
@@ -350,6 +363,14 @@ class HomeViewModel @Inject constructor(
     fun setSearchTab(tab: String) {
         _state.update { it.copy(searchTab = tab) }
         val current = _state.value
+        if (tab == "CHANNELS" && current.channels.isEmpty() && !current.channelsLoading && current.searchQuery.isNotBlank()) {
+            _state.update { it.copy(channelsLoading = true) }
+            viewModelScope.launch {
+                engine.searchChannels(current.searchQuery.trim())
+                    .onSuccess { list -> _state.update { it.copy(channels = list, channelsLoading = false) } }
+                    .onFailure { t -> _state.update { it.copy(channelsLoading = false, message = t.message) } }
+            }
+        }
         if (tab == "LISTS" && current.lists.isEmpty() && !current.listsLoading && current.searchQuery.isNotBlank()) {
             _state.update { it.copy(listsLoading = true) }
             viewModelScope.launch {
@@ -434,9 +455,13 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Tapping a result opens the watch screen, the way YouTube does. */
     fun openEntry(entry: PlaylistEntry) {
-        _state.update { it.copy(url = entry.url) }
-        analyze()
+        val intent = android.content.Intent(context, com.sayho.sayload.ui.watch.WatchActivity::class.java)
+            .putExtra("url", entry.url)
+            .putExtra("title", entry.title)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
     }
 
     fun downloadTrending(entry: PlaylistEntry) {
