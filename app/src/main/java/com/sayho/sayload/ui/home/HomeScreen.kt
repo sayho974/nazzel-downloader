@@ -235,8 +235,9 @@ fun HomeScreen(
                 info = state.quickInfo,
                 error = state.quickError,
                 onDownload = viewModel::quickDownload,
-                onMore = viewModel::quickMoreFormats,
-                onSubtitles = viewModel::toggleSubtitles
+                onSubtitles = viewModel::toggleSubtitles,
+                knownTitle = state.quickEntry?.title,
+                knownDurationSec = state.quickEntry?.durationSec ?: 0
             )
         }
     }
