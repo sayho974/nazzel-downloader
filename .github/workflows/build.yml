@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: [".github/workflows/smoke.yml"]
     tags: ["v*"]
   workflow_dispatch:
 
