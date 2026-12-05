@@ -157,7 +157,7 @@ fun LibraryScreen(
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf("ALL" to Tr.t("الكل"), "VIDEO" to Tr.t("فيديو"), "AUDIO" to Tr.t("صوت")).forEach { (value, label) ->
+            listOf("ALL" to Tr.t("الكل"), "VIDEO" to Tr.t("فيديو"), "AUDIO" to Tr.t("صوت"), "IMAGE" to Tr.t("صور")).forEach { (value, label) ->
                 FilterChip(selected = kind == value, onClick = { viewModel.setKind(value) }, label = { Text(label) })
             }
         }
@@ -289,7 +289,11 @@ private fun LibraryCard(
                 )
                 Text(
                     listOf(
-                        if (item.kind == "AUDIO") Tr.t("صوت") else Tr.t("فيديو"),
+                        when (item.kind) {
+                            "AUDIO" -> Tr.t("صوت")
+                            "IMAGE" -> Tr.t("صورة")
+                            else -> Tr.t("فيديو")
+                        },
                         FileNamer.formatBytes(item.sizeBytes),
                         FileNamer.formatDuration(item.durationMs / 1000)
                     ).joinToString(" • "),
