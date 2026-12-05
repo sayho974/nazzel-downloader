@@ -349,9 +349,9 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
             var bestAudioScore = -1
             for (i in 0 until formatsArray.length()) {
                 val f = formatsArray.optJSONObject(i) ?: continue
-                val vcodec = f.optString("vcodec", "none")
-                val acodec = f.optString("acodec", "none")
-                if (vcodec == "none" && acodec != "none") {
+                val vcodec = codecOf(f, "vcodec")
+                val acodec = codecOf(f, "acodec")
+                if (vcodec == "none" && acodec != "none" && acodec.isNotEmpty()) {
                     val size = f.optLong("filesize", 0).takeIf { it > 0 }
                         ?: f.optLong("filesize_approx", 0).takeIf { it > 0 }
                         ?: estimateVideoSize(f, duration)
@@ -371,8 +371,8 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
             val byHeight = LinkedHashMap<Int, JSONObject>()
             for (i in 0 until formatsArray.length()) {
                 val f = formatsArray.optJSONObject(i) ?: continue
-                if (f.optString("vcodec", "none") == "none") continue
-                val height = f.optInt("height", 0)
+                if (codecOf(f, "vcodec") == "none") continue
+                val height = heightOf(f)
                 if (height <= 0) continue
                 val current = byHeight[height]
                 if (current == null || scoreFormat(f) > scoreFormat(current)) byHeight[height] = f
@@ -381,7 +381,8 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                 val size = f.optLong("filesize", 0).takeIf { it > 0 }
                     ?: f.optLong("filesize_approx", 0).takeIf { it > 0 }
                     ?: estimateVideoSize(f, duration)
-                val hasAudio = f.optString("acodec", "none") != "none"
+                val acodecV = codecOf(f, "acodec")
+                val hasAudio = acodecV != "none"
                 val totalSize = if (size > 0 && !hasAudio && bestAudioSize > 0) size + bestAudioSize else size
                 val id = f.optString("format_id")
                 val selector = when {
@@ -455,6 +456,30 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                 .ifBlank { root.optString("uploader") }
                 .removePrefix("@")
         )
+    }
+
+    /** Codec text; JSON null or missing becomes "" (unknown), only a real "none" means no stream. */
+    private fun codecOf(f: JSONObject, key: String): String {
+        if (!f.has(key) || f.isNull(key)) return ""
+        return f.optString(key, "").trim().lowercase().let { if (it == "null") "" else it }
+    }
+
+    /** Height from height, resolution, format ids/notes (sd/hd, 720p), or a sensible default for unlabeled video files. */
+    private fun heightOf(f: JSONObject): Int {
+        val h = f.optInt("height", 0)
+        if (h > 0) return h
+        val res = if (f.isNull("resolution")) "" else f.optString("resolution", "")
+        Regex("(\\d{2,4})x(\\d{2,4})").find(res)?.let { return it.groupValues[2].toInt() }
+        val tag = (if (f.isNull("format_note")) "" else f.optString("format_note", "")) + " " + f.optString("format_id", "") + " " + res
+        Regex("(\\d{3,4})p").find(tag)?.let { return it.groupValues[1].toInt() }
+        val w = f.optInt("width", 0)
+        if (w > 0) return (w * 9 / 16)
+        val lower = tag.lowercase()
+        if (Regex("\\bhd\\b|^hd| hd").containsMatchIn(lower)) return 720
+        if (Regex("\\bsd\\b|^sd| sd").containsMatchIn(lower)) return 360
+        val ext = f.optString("ext", "").lowercase()
+        if (ext in setOf("mp4", "webm", "mkv", "mov", "m4v", "avi", "flv", "ogv", "3gp") && codecOf(f, "acodec") != "none") return 480
+        return 0
     }
 
     private fun scoreFormat(f: JSONObject): Int {
