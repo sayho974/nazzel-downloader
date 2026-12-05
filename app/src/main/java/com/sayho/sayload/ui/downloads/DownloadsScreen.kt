@@ -62,7 +62,11 @@ fun DownloadsScreen(viewModel: DownloadsViewModel = hiltViewModel()) {
     val list = viewModel.filter(all, tab)
 
     Column(Modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = tab) {
+        TabRow(
+            selectedTabIndex = tab,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = com.sayho.sayload.ui.home.SayOrange
+        ) {
             tabTitles.forEachIndexed { index, title ->
                 Tab(selected = tab == index, onClick = { tab = index }, text = { Text(Tr.t(title)) })
             }
@@ -112,8 +116,8 @@ private fun DownloadCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(16.dp)
+        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        shape = RoundedCornerShape(0.dp)
     ) {
         Column(Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
