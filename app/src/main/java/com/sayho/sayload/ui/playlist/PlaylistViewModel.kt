@@ -75,7 +75,9 @@ class PlaylistViewModel @Inject constructor(
             val defaultSort = runCatching {
                 PlaylistSort.valueOf(settingsRepository.settings.first().playlistSort)
             }.getOrDefault(PlaylistSort.NEWEST)
-            engine.analyzePlaylist(url)
+            val result = kotlinx.coroutines.withTimeoutOrNull(60_000) { engine.analyzePlaylist(url) }
+                ?: Result.failure(IllegalStateException(Tr.t("انتهت مهلة تحميل القناة")))
+            result
                 .onSuccess { playlist ->
                     _state.update { it.copy(loading = false, playlist = playlist, sort = defaultSort) }
                 }
