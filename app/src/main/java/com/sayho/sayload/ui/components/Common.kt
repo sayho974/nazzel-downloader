@@ -62,7 +62,7 @@ fun Thumbnail(url: String?, modifier: Modifier = Modifier, corner: Int = 12) {
             AsyncImage(
                 model = coil.request.ImageRequest.Builder(ctx)
                     .data(url)
-                    .size(480, 270)
+                    .size(320, 180)
                     .crossfade(150)
                     .memoryCacheKey(url)
                     .diskCacheKey(url)
