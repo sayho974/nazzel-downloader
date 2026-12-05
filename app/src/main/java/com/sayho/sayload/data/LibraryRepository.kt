@@ -43,7 +43,13 @@ class LibraryRepository @Inject constructor(
         durationMs: Long = 0
     ): LibraryItemEntity? = withContext(Dispatchers.IO) {
         val safeTitle = FileNamer.sanitize(title).ifBlank { "nazzel_${System.currentTimeMillis()}" }
-        val ext = tempFile.extension.ifBlank { if (kind == "AUDIO") "mp3" else "mp4" }
+        val ext = tempFile.extension.ifBlank {
+            when (kind) {
+                "AUDIO" -> "mp3"
+                "IMAGE" -> "jpg"
+                else -> "mp4"
+            }
+        }
         val mime = mimeFor(ext, kind)
 
         if (isPrivate) {
@@ -91,11 +97,17 @@ class LibraryRepository @Inject constructor(
 
     private fun saveWithMediaStore(file: File, title: String, ext: String, mime: String, kind: String): Uri? {
         val resolver = context.contentResolver
-        val collection = if (kind == "AUDIO") MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        val relative = if (kind == "AUDIO") "${Environment.DIRECTORY_MUSIC}/Nazzel"
-        else kotlinx.coroutines.runBlocking { settingsRepository.settings.firstOrNull()?.saveFolder }
-            ?: "${Environment.DIRECTORY_MOVIES}/Nazzel"
+        val collection = when (kind) {
+            "AUDIO" -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            "IMAGE" -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            else -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        }
+        val relative = when (kind) {
+            "AUDIO" -> "${Environment.DIRECTORY_MUSIC}/Nazzel"
+            "IMAGE" -> "${Environment.DIRECTORY_PICTURES}/SayLoad"
+            else -> kotlinx.coroutines.runBlocking { settingsRepository.settings.firstOrNull()?.saveFolder }
+                ?: "${Environment.DIRECTORY_MOVIES}/Nazzel"
+        }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, "$title.$ext")
             put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -115,8 +127,13 @@ class LibraryRepository @Inject constructor(
     }
 
     private fun saveLegacy(file: File, title: String, ext: String, kind: String): Uri? {
-        val base = if (kind == "AUDIO") Environment.DIRECTORY_MUSIC else Environment.DIRECTORY_MOVIES
-        val dir = File(Environment.getExternalStoragePublicDirectory(base), "Nazzel").apply { mkdirs() }
+        val base = when (kind) {
+            "AUDIO" -> Environment.DIRECTORY_MUSIC
+            "IMAGE" -> Environment.DIRECTORY_PICTURES
+            else -> Environment.DIRECTORY_MOVIES
+        }
+        val folder = if (kind == "IMAGE") "SayLoad" else "Nazzel"
+        val dir = File(Environment.getExternalStoragePublicDirectory(base), folder).apply { mkdirs() }
         val dest = FileNamer.uniqueFile(dir, title, ext)
         return runCatching {
             file.copyTo(dest, overwrite = true)
@@ -135,7 +152,17 @@ class LibraryRepository @Inject constructor(
         "ogg" -> "audio/ogg"
         "wav" -> "audio/wav"
         "flac" -> "audio/flac"
-        else -> if (kind == "AUDIO") "audio/*" else "video/*"
+        "jpg", "jpeg" -> "image/jpeg"
+        "png" -> "image/png"
+        "webp" -> "image/webp"
+        "gif" -> "image/gif"
+        "bmp" -> "image/bmp"
+        "avif" -> "image/avif"
+        else -> when (kind) {
+            "AUDIO" -> "audio/*"
+            "IMAGE" -> "image/*"
+            else -> "video/*"
+        }
     }
 
     suspend fun delete(item: LibraryItemEntity) = withContext(Dispatchers.IO) {
