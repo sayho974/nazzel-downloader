@@ -96,6 +96,15 @@ jobs:
           tap "How to Share*"; sleep 8; shot player-video; alive player-video
           adb shell input keyevent 4; sleep 2
           tap "الإعدادات"; sleep 2; tap "السجل*" ; sleep 3; shot settings-log
+          # crash reporter test
+          adb shell am start -n $P/.ui.MainActivity; sleep 5
+          adb shell am crash $P; sleep 6; alive after-crash
+          adb shell am start -n $P/.ui.MainActivity; sleep 10; shot crash-bar
+          tap "مشاركة"; sleep 4; shot crash-share; adb shell input keyevent 4; sleep 2
+          adb shell am start -n $P/.ui.MainActivity; sleep 5; shot after-share-no-bar
+          adb shell am crash $P; sleep 6
+          adb shell am start -n $P/.ui.MainActivity; sleep 10
+          tap "نسخ"; sleep 3; shot crash-copied
           adb logcat -d > $OUT/logcat.txt 2>&1
           grep -n -E 'FATAL EXCEPTION|AndroidRuntime|ANR in|Process: com.sayho|SIGSEGV|Fatal signal' $OUT/logcat.txt | head -40 > $OUT/crashes.txt
           adb shell 'find /sdcard -type f -mmin -60 -size +20k 2>/dev/null' > $OUT/files.txt; cat $OUT/files.txt
