@@ -56,7 +56,8 @@ jobs:
           for m in re.finditer(r"<node [^>]*>",x):
             n=m.group(0)
             tx=re.search(r" text=\"([^\"]*)\"",n); cd=re.search(r"content-desc=\"([^\"]*)\"",n)
-            if t in ((tx.group(1) if tx else ""),(cd.group(1) if cd else "")):
+            vals=((tx.group(1) if tx else ""),(cd.group(1) if cd else ""))
+            if t in vals or (t.endswith("*") and any(v.startswith(t[:-1]) for v in vals if v)):
               b=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n); a=list(map(int,b.groups()))
               print((a[0]+a[2])//2,(a[1]+a[3])//2); break
           ' "$1"; }
@@ -68,35 +69,33 @@ jobs:
             tap "$t"; sleep 4; shot "tab-$t"; alive "$t"
           done
           # search on home
-          xy=$(dump | python3 -c '
-          import sys,re
-          x=sys.stdin.read()
-          for m in re.finditer(r"<node [^>]*>",x):
-            n=m.group(0)
-            if "EditText" in n:
-              b=re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"",n); a=list(map(int,b.groups())); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
-          ')
-          echo "edit at: $xy"
-          if [ -n "$xy" ]; then
-            adb shell input tap $xy; sleep 2; shot 02-search-focus
-            adb shell input text 'lofi%shiphop'; sleep 1; adb shell input keyevent 66; sleep 15; shot 03-search-results
-          fi
+          tap "ابحث أو الصق رابط"; sleep 2; shot 02-search-focus
+          adb shell input text 'lofi%shiphop'; sleep 1; adb shell input keyevent 66; sleep 20; shot 03-search-results
           alive search
           adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
           # share-in + download from each site
           i=0
-          for u in "https://vimeo.com/76979871" "https://soundcloud.com/forss/flickermood" "https://www.facebook.com/facebook/videos/10153231379946729/" "https://www.youtube.com/watch?v=BaW_jenozKc" "https://archive.org/details/BigBuckBunny_124"; do
+          for u in "https://vimeo.com/76979871" "https://soundcloud.com/forss/flickermood" "https://www.facebook.com/facebook/videos/10153231379946729/" "https://www.youtube.com/watch?v=jNQXAC9IVRw" "https://archive.org/details/BigBuckBunny_124"; do
             i=$((i+1)); echo "=== SITE $i $u"
             adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "$u" -n $P/.ui.share.ShareActivity
             ok=0
             for s in $(seq 1 24); do sleep 5; if dump | grep -q 'text="تنزيل"'; then ok=1; break; fi; done
             shot "site$i-sheet"; echo "sheet-ready=$ok after $((s*5))s"
-            if [ $ok = 1 ]; then tap "تنزيل"; sleep 5; fi
+            if [ $ok = 1 ]; then
+              if [ $i = 3 ] || [ $i = 5 ]; then tap "جودة عالية*" || tap "سريع (*"; sleep 1; shot "site$i-picked"; fi
+              tap "تنزيل"; sleep 5
+            fi
             alive "site$i"
             adb shell input keyevent 4
           done
           adb shell am start -n $P/.ui.MainActivity --ez open_downloads true; sleep 5
           for k in 1 2 3 4; do sleep 25; shot "downloads-$k"; done
+          tap "التحميلات"; sleep 3
+          tap "Flickermood*"; sleep 8; shot player-audio; alive player-audio
+          adb shell input keyevent 4; sleep 2
+          tap "How to Share*"; sleep 8; shot player-video; alive player-video
+          adb shell input keyevent 4; sleep 2
+          tap "الإعدادات"; sleep 2; tap "السجل*" ; sleep 3; shot settings-log
           adb logcat -d > $OUT/logcat.txt 2>&1
           grep -n -E 'FATAL EXCEPTION|AndroidRuntime|ANR in|Process: com.sayho|SIGSEGV|Fatal signal' $OUT/logcat.txt | head -40 > $OUT/crashes.txt
           adb shell 'find /sdcard -type f -mmin -60 -size +20k 2>/dev/null' > $OUT/files.txt; cat $OUT/files.txt
