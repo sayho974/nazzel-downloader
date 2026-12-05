@@ -16,12 +16,17 @@ import com.sayho.sayload.download.DownloadQueue
 import com.sayho.sayload.download.DownloadService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
 
 data class PlaylistUiState(
@@ -31,6 +36,9 @@ data class PlaylistUiState(
     val sort: PlaylistSort = PlaylistSort.NEWEST,
     val query: String = "",
     val selected: Set<String> = emptySet(),
+    val sizes: Map<String, DownloadEngine.StreamSizes> = emptyMap(),
+    val sizesDone: Int = 0,
+    val sizesTotal: Int = 0,
     val downloading: Boolean = false,
     val progressText: String? = null,
     val message: String? = null
@@ -110,6 +118,37 @@ class PlaylistViewModel @Inject constructor(
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
+
+    private var sizeJob: Job? = null
+
+    /** Real file sizes for the selected items, one small player request each, four at a time. */
+    fun loadSizes() {
+        val entries = _state.value.visibleEntries().filter { _state.value.selected.contains(it.id) }
+        if (entries.isEmpty()) return
+        val missing = entries.filter { !_state.value.sizes.containsKey(it.id) }
+        if (missing.isEmpty()) return
+        sizeJob?.cancel()
+        _state.update { it.copy(sizesTotal = entries.size, sizesDone = entries.size - missing.size) }
+        sizeJob = viewModelScope.launch {
+            val gate = Semaphore(4)
+            val jobs = missing.map { entry ->
+                async(Dispatchers.IO) {
+                    gate.withPermit {
+                        val id = engine.videoIdOf(entry.url) ?: return@withPermit null
+                        val sizes = engine.streamSizes(id).getOrNull() ?: return@withPermit null
+                        entry.id to sizes
+                    }
+                }
+            }
+            jobs.forEach { job ->
+                val pair = job.await()
+                _state.update {
+                    if (pair != null) it.copy(sizes = it.sizes + pair, sizesDone = it.sizesDone + 1)
+                    else it.copy(sizesDone = it.sizesDone + 1)
+                }
+            }
+        }
+    }
 
     fun downloadSelected(qualityLabel: String, audioOnly: Boolean, isPrivate: Boolean) {
         val entries = _state.value.visibleEntries().filter { _state.value.selected.contains(it.id) }
