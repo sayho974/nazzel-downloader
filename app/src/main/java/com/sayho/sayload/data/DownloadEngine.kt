@@ -232,6 +232,7 @@ class DownloadEngine @Inject constructor(
     }
 
     private suspend fun analyzeUncached(url: String): Result<MediaInfo> = withContext(Dispatchers.IO) {
+        if (isImageUrl(url)) return@withContext Result.success(imageInfo(url))
         runCatching {
             ensureInitialized()
             waitForUpdate()
@@ -558,6 +559,76 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     /**
      * Downloads one task into [tempDir] and returns the produced media file.
      */
+    private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp")
+
+    fun isImageUrl(url: String): Boolean {
+        val ext = url.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
+        return ext in imageExtensions
+    }
+
+    private fun imageInfo(url: String): MediaInfo {
+        val ext = url.substringBefore('?').substringBefore('#').substringAfterLast('.', "jpg").lowercase()
+        val name = url.substringBefore('?').substringAfterLast('/').substringBeforeLast('.', "image")
+        return MediaInfo(
+            url = url,
+            title = name.ifBlank { "image" },
+            webpageUrl = url,
+            extractor = "image",
+            formats = listOf(
+                FormatOption(id = "image", kind = "IMAGE", label = Tr.t("صورة"), ext = ext, selector = "b")
+            )
+        )
+    }
+
+    /** Saves a picture straight from the network, no yt-dlp involved. */
+    fun downloadImage(
+        url: String,
+        tempDir: File,
+        processId: String,
+        headers: Map<String, String> = emptyMap()
+    ): File {
+        tempDir.mkdirs()
+        val rawExt = url.substringBefore('?').substringBefore('#').substringAfterLast('.', "").lowercase()
+        val ext = if (rawExt in imageExtensions) rawExt else "jpg"
+        val out = File(tempDir, "img_$processId.$ext")
+        var conn: java.net.HttpURLConnection? = null
+        try {
+            conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 30_000
+                readTimeout = 60_000
+                instanceFollowRedirects = true
+                headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                if (getRequestProperty("User-Agent") == null) {
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; SayLoad)")
+                }
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException(Tr.f("تعذّر تنزيل الصورة (رمز %s)", code))
+            conn.inputStream.use { input -> out.outputStream().use { input.copyTo(it) } }
+            if (out.length() <= 0L) throw IllegalStateException(Tr.t("الملف فارغ"))
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
+        return out
+    }
+
+    /** Direct playable URL for the in-app stream preview (single progressive stream). */
+    suspend fun directUrl(url: String, selector: String = "b[height<=720]/b"): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                ensureInitialized()
+                val request = YoutubeDLRequest(url)
+                    .addOption("-f", selector)
+                    .addOption("-g")
+                    .addOption("--no-playlist")
+                    .addOption("--no-warnings")
+                cookieFileFor(url)?.let { request.addOption("--cookies", it.absolutePath) }
+                val out = YoutubeDL.getInstance().execute(request, null, null).out
+                out.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("http") }
+                    ?: throw IllegalStateException(Tr.t("تعذّر تجهيز المعاينة"))
+            }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+        }
+
     fun download(
         url: String,
         selector: String,
