@@ -304,6 +304,14 @@ private fun DoneRow(task: DownloadEntity, viewModel: DownloadsViewModel) {
             .fillMaxWidth()
             .clickable(enabled = !task.filePath.isNullOrBlank() && !task.isPrivate) {
                 runCatching {
+                    if (task.kind == "IMAGE") {
+                        ctx.startActivity(
+                            android.content.Intent(ctx, com.sayho.sayload.ui.image.ImageViewerActivity::class.java)
+                                .putExtra("uri", task.filePath)
+                                .putExtra("title", task.title)
+                        )
+                        return@runCatching
+                    }
                     ctx.startActivity(
                         android.content.Intent(ctx, com.sayho.sayload.ui.player.PlayerActivity::class.java)
                             .putExtra("uri", task.filePath)
