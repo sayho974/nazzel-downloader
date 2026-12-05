@@ -67,6 +67,18 @@ class DownloadQueue @Inject constructor(
     val completedTasks: StateFlow<List<DownloadEntity>> = dao.observeCompleted()
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    /** Puts anything that was left RUNNING by a killed process back in the queue. */
+    fun resumeStalled() {
+        scope.launch {
+            dao.activeTasks().forEach { task ->
+                if (task.status == DownloadStatus.RUNNING && !jobs.containsKey(task.id)) {
+                    dao.setStatus(task.id, DownloadStatus.QUEUED)
+                }
+            }
+            pump()
+        }
+    }
+
     fun start() {
         if (started) return
         started = true
@@ -380,6 +392,15 @@ class DownloadQueue @Inject constructor(
 
         try {
             val file = withContext(Dispatchers.IO) {
+                if (task.kind == "IMAGE") {
+                    Log.i("SayLoad", "image task ${task.id}")
+                    return@withContext engine.downloadImage(
+                        url = task.url,
+                        tempDir = tempDir,
+                        processId = processId,
+                        headers = parseHeaders(task.headers)
+                    )
+                }
                 engine.download(
                     url = task.url,
                     selector = task.formatSelector,
