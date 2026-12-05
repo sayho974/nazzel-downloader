@@ -21,6 +21,8 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ArrowCircleDown
@@ -278,9 +280,38 @@ private fun PendingRow(task: DownloadEntity, viewModel: DownloadsViewModel, comp
 @Composable
 private fun DoneRow(task: DownloadEntity, viewModel: DownloadsViewModel) {
     var menu by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val durationText by androidx.compose.runtime.produceState<String?>(null, task.filePath) {
+        val path = task.filePath
+        value = if (path.isNullOrBlank() || task.isPrivate) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val r = android.media.MediaMetadataRetriever()
+                try {
+                    val uri = android.net.Uri.parse(path)
+                    if (uri.scheme.isNullOrBlank()) r.setDataSource(path) else r.setDataSource(ctx, uri)
+                    val ms = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    if (ms > 0) {
+                        val t = ms / 1000
+                        if (t >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
+                        else String.format(java.util.Locale.US, "%d:%02d", t / 60, t % 60)
+                    } else null
+                } finally { r.release() }
+            }.getOrNull()
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
+            .clickable(enabled = !task.filePath.isNullOrBlank() && !task.isPrivate) {
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(ctx, com.sayho.sayload.ui.player.PlayerActivity::class.java)
+                            .putExtra("uri", task.filePath)
+                            .putExtra("title", task.title)
+                            .putExtra("mime", if (task.kind == "AUDIO") "audio/*" else "video/mp4")
+                    )
+                }
+            }
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -301,10 +332,14 @@ private fun DoneRow(task: DownloadEntity, viewModel: DownloadsViewModel) {
                 if (task.totalBytes > 0) {
                     Text("MB " + String.format(java.util.Locale.US, "%.1f", task.totalBytes / 1048576.0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text(
-                    if (task.kind == "AUDIO") Tr.t("صوت") else Tr.t("فيديو"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                durationText?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(
+                    if (task.kind == "AUDIO") Icons.Filled.MusicNote else Icons.Filled.PlayCircleOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
