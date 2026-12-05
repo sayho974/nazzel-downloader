@@ -122,7 +122,6 @@ private fun ShareSheet(
                         info = null,
                         error = null,
                         onDownload = {},
-                        onMore = {},
                         onSubtitles = {}
                     )
 
@@ -130,7 +129,6 @@ private fun ShareSheet(
                         info = state.info,
                         error = state.error,
                         onDownload = { f -> onDownload(f, com.sayho.sayload.data.DownloadOptions()) },
-                        onMore = onOpenApp,
                         onSubtitles = {}
                     )
 
