@@ -238,7 +238,7 @@ class HomeViewModel @Inject constructor(
                         )
                     } else null
                     _state.update { it.copy(searching = false, searchResults = entries, channel = channel) }
-                    android.util.Log.i("SayLoad", "search ms=$ms results=${entries.size} engineRuns=1")
+                    android.util.Log.i("SayLoad", "search ms=$ms results=${entries.size} engineRuns=${if (engine.lastSearchRequests > 0) 0 else 1} reqs=${engine.lastSearchRequests}")
                 }
                 .onFailure { t ->
                     _state.update { it.copy(searching = false, error = t.message ?: Tr.t("تعذّر البحث")) }
