@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
@@ -34,6 +36,7 @@ class DownloadService : LifecycleService() {
         super.onCreate()
         createChannel()
         queue.start()
+        queue.resumeStalled()
         startForegroundCompat(buildNotification(emptyList()))
 
         lifecycleScope.launch {
@@ -49,8 +52,12 @@ class DownloadService : LifecycleService() {
                         it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED ||
                             it.status == DownloadStatus.WAITING_NETWORK
                     }
-                    if (stillEmpty) stopSelf()
+                    if (stillEmpty) {
+                        releaseWake()
+                        stopSelf()
+                    }
                 } else {
+                    acquireWake()
                     val manager = getSystemService(NotificationManager::class.java)
                     manager.notify(NOTIFICATION_ID, buildNotification(tasks))
                 }
@@ -60,6 +67,8 @@ class DownloadService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        // restarted by the system after a kill: put half-finished work back in the queue
+        if (intent == null) queue.resumeStalled()
         when (intent?.action) {
             ACTION_PAUSE -> queue.pauseAll()
             ACTION_RESUME -> queue.resumeAll()
@@ -69,6 +78,58 @@ class DownloadService : LifecycleService() {
             }
         }
         return START_STICKY
+    }
+
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    private fun acquireWake() {
+        runCatching {
+            if (wakeLock == null) {
+                val pm = getSystemService(PowerManager::class.java)
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SayLoad:download").apply {
+                    setReferenceCounted(false)
+                }
+            }
+            wakeLock?.acquire(15 * 60 * 1000L)
+        }
+    }
+
+    private fun releaseWake() {
+        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+    }
+
+    /**
+     * Android 15 and 16 cap dataSync foreground services at about six hours a day.
+     * Pause cleanly and say so instead of letting the system kill the queue.
+     */
+    override fun onTimeout(startId: Int) {
+        handleTimeout()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        handleTimeout()
+    }
+
+    private fun handleTimeout() {
+        queue.pauseAll()
+        releaseWake()
+        runCatching {
+            val manager = getSystemService(NotificationManager::class.java)
+            val note = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_download)
+                .setContentTitle(Tr.t("تم إيقاف التحميل مؤقتاً"))
+                .setContentText(Tr.t("سيستأنف من حيث توقف عند فتح التطبيق"))
+                .setAutoCancel(true)
+                .build()
+            manager.notify(NOTIFICATION_ID + 1, note)
+        }
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        releaseWake()
+        super.onDestroy()
     }
 
     private fun startForegroundCompat(notification: Notification) {
