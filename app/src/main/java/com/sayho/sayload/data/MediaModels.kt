@@ -30,7 +30,8 @@ data class MediaInfo(
     val extractor: String = "",
     val timestampSec: Long = 0,
     val mediaId: String = "",
-    val username: String = ""
+    val username: String = "",
+    val channelUrl: String = ""
 ) {
     fun videoFormats(): List<FormatOption> = formats.filter { it.kind == "VIDEO" }
     fun audioFormats(): List<FormatOption> = formats.filter { it.kind == "AUDIO" }
@@ -46,7 +47,9 @@ data class PlaylistEntry(
     val thumbnail: String? = null,
     val uploader: String? = null,
     val views: Long = 0,
-    val index: Int = 0
+    val index: Int = 0,
+    val channelUrl: String = "",
+    val channelName: String = ""
 )
 
 data class PlaylistInfo(
