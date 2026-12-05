@@ -580,7 +580,10 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         }
 
         // multi-connection download of DASH/HLS fragments where the server allows it
-        request.addOption("--concurrent-fragments", 4)
+        request.addOption("--concurrent-fragments", 16)
+        // big ranged requests avoid per-connection throttling (notably on YouTube)
+        request.addOption("--http-chunk-size", "10M")
+        request.addOption("--buffer-size", "256K")
 
         if (speedLimitKbps > 0) request.addOption("--limit-rate", "${speedLimitKbps}K")
 
