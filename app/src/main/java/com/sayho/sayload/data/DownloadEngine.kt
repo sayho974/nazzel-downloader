@@ -1116,6 +1116,99 @@ class DownloadEngine @Inject constructor(
         }
     }
 
+    /** Real stream sizes, taken from YouTube's player endpoint (one small request per video). */
+    data class StreamSizes(
+        val videoBytes: Map<Int, Long> = emptyMap(),
+        val audioBytes: Long = 0
+    ) {
+        /** Video stream at or below [height] plus the audio track, 0 when nothing is known. */
+        fun bytesFor(height: Int): Long {
+            if (videoBytes.isEmpty()) return 0
+            val pick = videoBytes.keys.filter { it <= height }.maxOrNull()
+                ?: videoBytes.keys.minOrNull() ?: return 0
+            return (videoBytes[pick] ?: 0L) + audioBytes
+        }
+    }
+
+    private val sizeCache = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, StreamSizes>>()
+
+    /** The 11 character video id of a watch link, or null when the link is not a video. */
+    fun videoIdOf(url: String): String? {
+        val m = Regex("""(?:v=|/shorts/|/embed/|youtu\.be/|/live/)([A-Za-z0-9_-]{11})""").find(url)
+        if (m != null) return m.groupValues[1]
+        return if (Regex("""^[A-Za-z0-9_-]{11}$""").matches(url)) url else null
+    }
+
+    suspend fun streamSizes(videoId: String): Result<StreamSizes> = withContext(Dispatchers.IO) {
+        val cached = sizeCache[videoId]
+        if (cached != null && System.currentTimeMillis() - cached.first < 30 * 60_000L) {
+            return@withContext Result.success(cached.second)
+        }
+        runCatching {
+            if (videoId.isBlank()) throw IllegalStateException(Tr.t("لا يوجد حجم معروف"))
+            val payload = JSONObject()
+                .put(
+                    "context",
+                    JSONObject().put(
+                        "client",
+                        JSONObject()
+                            .put("clientName", "ANDROID_VR")
+                            .put("clientVersion", "1.60.19")
+                            .put("deviceMake", "Oculus")
+                            .put("deviceModel", "Quest 3")
+                            .put("androidSdkVersion", 32)
+                            .put("osName", "Android")
+                            .put("osVersion", "12L")
+                            .put("hl", if (Tr.lang == "ar") "ar" else "en")
+                            .put("gl", "US")
+                    )
+                )
+                .put("videoId", videoId)
+                .put("contentCheckOk", true)
+                .put("racyCheckOk", true)
+            val request = okhttp3.Request.Builder()
+                .url("https://www.youtube.com/youtubei/v1/player?key=$INNERTUBE_KEY&prettyPrint=false")
+                .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L) gzip")
+                .header("Accept-Language", if (Tr.lang == "ar") "ar,en;q=0.8" else "en,ar;q=0.8")
+                .build()
+            val started = System.currentTimeMillis()
+            val body = okHttpClient.newCall(request).execute().use { it.body?.string() ?: "" }
+            val ms = System.currentTimeMillis() - started
+            if (body.isBlank()) throw IllegalStateException(Tr.t("لا يوجد حجم معروف"))
+            val formats = JSONObject(body).optJSONObject("streamingData")?.optJSONArray("adaptiveFormats")
+                ?: throw IllegalStateException(Tr.t("لا يوجد حجم معروف"))
+            val perHeight = mutableMapOf<Int, Pair<Boolean, Long>>()
+            var audioM4a = 0L
+            var audioAny = 0L
+            for (i in 0 until formats.length()) {
+                val f = formats.optJSONObject(i) ?: continue
+                val mime = f.optString("mimeType")
+                val size = f.optString("contentLength").toLongOrNull() ?: 0L
+                if (size <= 0L) continue
+                val height = f.optInt("height", 0)
+                val isMp4 = mime.contains("mp4")
+                if (height > 0 && mime.startsWith("video/")) {
+                    val cur = perHeight[height]
+                    if (cur == null || (isMp4 && !cur.first) || (isMp4 == cur.first && size > cur.second)) {
+                        perHeight[height] = isMp4 to size
+                    }
+                } else if (mime.startsWith("audio/")) {
+                    if (size > audioAny) audioAny = size
+                    if (isMp4 && size > audioM4a) audioM4a = size
+                }
+            }
+            val video = perHeight.mapValues { it.value.second }
+            val audio = if (audioM4a > 0) audioM4a else audioAny
+            if (video.isEmpty() && audio <= 0) throw IllegalStateException(Tr.t("لا يوجد حجم معروف"))
+            val sizes = StreamSizes(videoBytes = video, audioBytes = audio)
+            sizeCache[videoId] = System.currentTimeMillis() to sizes
+            android.util.Log.i("SayLoad", "sizes ms=$ms heights=${video.keys.sorted()} audio=${audio}B")
+            sizes
+        }
+    }
+
     data class CommentItem(val author: String, val text: String, val likes: Long, val avatar: String?)
 
     /** Top comments. Slow by nature: the engine has to fetch the watch page and the comment threads. */
