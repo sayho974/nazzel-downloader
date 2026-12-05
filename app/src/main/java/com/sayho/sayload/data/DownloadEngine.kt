@@ -259,6 +259,12 @@ class DownloadEngine @Inject constructor(
         }
     }
 
+    private val searchCache = object : LinkedHashMap<String, Pair<Long, List<PlaylistEntry>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, Pair<Long, List<PlaylistEntry>>>?
+        ): Boolean = size > 12
+    }
+
     /** YouTube search: real results, sorted by relevance or upload date, with a real duration filter. */
     suspend fun search(
         query: String,
@@ -269,6 +275,13 @@ class DownloadEngine @Inject constructor(
     ): Result<List<PlaylistEntry>> = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()
+            val cacheKey = "$query|$sort|$duration|$limit|$start"
+            synchronized(searchCache) {
+                val hit = searchCache[cacheKey]
+                if (hit != null && System.currentTimeMillis() - hit.first < 10 * 60_000L) {
+                    return@withContext Result.success(hit.second)
+                }
+            }
             val prefix = if (sort == "DATE") "ytsearchdate" else "ytsearch"
             val wanted = if (duration == "ALL") limit else limit * 2
             val fetchCount = if (start > 1) start + wanted - 1 else wanted
@@ -289,7 +302,9 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                 "LONG" -> all.filter { it.durationSec > 1200 }
                 else -> all
             }
-            filtered.take(limit)
+            val result = filtered.take(limit)
+            synchronized(searchCache) { searchCache[cacheKey] = System.currentTimeMillis() to result }
+            result
         }.recoverCatching { throw IllegalStateException(arabicError(it)) }
     }
 
@@ -310,16 +325,35 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     suspend fun analyzePlaylist(url: String): Result<PlaylistInfo> = withContext(Dispatchers.IO) {
         runCatching {
             ensureInitialized()
-            val request = YoutubeDLRequest(url)
-                .addOption("--dump-single-json")
-                .addOption("--no-warnings")
-                .addOption("--no-cache-dir")
-                .addOption("--flat-playlist")
-            val response = YoutubeDL.getInstance().execute(request, null, null)
-            val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
-            parsePlaylist(url, JSONObject(json))
+            fun fetch(target: String): PlaylistInfo {
+                val request = YoutubeDLRequest(target)
+                    .addOption("--dump-single-json")
+                    .addOption("--no-warnings")
+                    .addOption("--no-cache-dir")
+                    .addOption("--flat-playlist")
+                    .addOption("--playlist-end", 60)
+                val response = YoutubeDL.getInstance().execute(request, null, null)
+                val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+                    ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي بيانات"))
+                return parsePlaylist(target, JSONObject(json))
+            }
+            val target = channelVideosUrl(url)
+            val first = fetch(target)
+            if (first.entries.isNotEmpty() || target == url) first else fetch(url)
         }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+    }
+
+    /**
+     * A channel root URL only lists the channel's tabs, never its videos, so the
+     * playlist screen came up empty. Channels are read from their Videos tab.
+     */
+    private fun channelVideosUrl(url: String): String {
+        val u = url.trim().trimEnd('/')
+        val isChannel = u.contains("youtube.com/@") || u.contains("/channel/") ||
+            u.contains("/c/") || u.contains("/user/")
+        if (!isChannel) return url
+        if (u.endsWith("/videos") || u.endsWith("/shorts") || u.endsWith("/streams") || u.endsWith("/playlists")) return url
+        return "$u/videos"
     }
 
     private fun parseMedia(url: String, root: JSONObject): MediaInfo {
@@ -452,6 +486,7 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
             extractor = root.optString("extractor").ifBlank { root.optString("extractor_key") },
             timestampSec = root.optLong("timestamp", 0),
             mediaId = root.optString("id"),
+            channelUrl = root.optString("channel_url").ifBlank { root.optString("uploader_url") },
             username = root.optString("uploader_id")
                 .ifBlank { root.optString("channel") }
                 .ifBlank { root.optString("uploader") }
@@ -509,13 +544,30 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     private fun firstThumbnail(root: JSONObject): String? {
         val thumbs = root.optJSONArray("thumbnails")
         if (thumbs != null && thumbs.length() > 0) {
-            for (i in thumbs.length() - 1 downTo 0) {
+            var fallback: String? = null
+            for (i in 0 until thumbs.length()) {
                 val t = thumbs.optJSONObject(i) ?: continue
                 val u = t.optString("url")
-                if (u.isNotBlank()) return u
+                if (u.isBlank()) continue
+                if (fallback == null) fallback = u
+                val w = t.optInt("width", 0)
+                if (w in 240..480) return smallThumb(u)
             }
+            if (fallback != null) return smallThumb(fallback)
         }
-        return root.optString("thumbnail").takeIf { it.isNotBlank() }
+        return root.optString("thumbnail").takeIf { it.isNotBlank() }?.let { smallThumb(it) }
+    }
+
+    /**
+     * YouTube offers hq720 (about 180 KB). A list row is 140x80dp, so the 320x180
+     * variant (about 10 KB) is all we need. Same picture, one eighteenth of the bytes.
+     */
+    private fun smallThumb(url: String): String {
+        if (url.contains("ytimg.com/vi/")) {
+            val id = url.substringAfter("/vi/").substringBefore('/')
+            if (id.isNotBlank()) return "https://i.ytimg.com/vi/$id/mqdefault.jpg"
+        }
+        return url
     }
 
     private fun parsePlaylist(url: String, root: JSONObject): PlaylistInfo {
@@ -524,6 +576,8 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         if (entriesArray != null) {
             for (i in 0 until entriesArray.length()) {
                 val e = entriesArray.optJSONObject(i) ?: continue
+                // a channel root returns its tabs (Videos / Live / Shorts) as nested playlists
+                if (e.optString("_type") == "playlist" && e.optString("url").isBlank()) continue
                 val videoUrl = e.optString("url").ifBlank {
                     e.optString("webpage_url").ifBlank {
                         e.optString("id").let { if (it.isBlank()) "" else "https://www.youtube.com/watch?v=$it" }
@@ -538,7 +592,9 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                     thumbnail = firstThumbnail(e),
                     uploader = e.optString("uploader").ifBlank { e.optString("channel") },
                     views = e.optLong("view_count", 0),
-                    index = i
+                    index = i,
+                    channelUrl = e.optString("channel_url").ifBlank { e.optString("uploader_url") },
+                    channelName = e.optString("channel").ifBlank { e.optString("uploader") }
                 )
             }
         }
@@ -807,6 +863,79 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
                 thumbnail = firstThumbnail(e),
                 subscribers = e.optLong("channel_follower_count", 0)
             )
+        }
+    }
+
+    /** Channels that match a search, from the engine's channel filtered search. */
+    suspend fun searchChannels(query: String, limit: Int = 12): Result<List<ChannelInfo>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                ensureInitialized()
+                val request = YoutubeDLRequest(searchUrl(query, "EgIQAg%3D%3D"))
+                    .addOption("--dump-single-json")
+                    .addOption("--no-warnings")
+                    .addOption("--no-cache-dir")
+                    .addOption("--flat-playlist")
+                    .addOption("--playlist-end", limit)
+                val response = YoutubeDL.getInstance().execute(request, null, null)
+                val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+                    ?: throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
+                val entries = JSONObject(json).optJSONArray("entries")
+                    ?: throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
+                val list = (0 until minOf(entries.length(), limit)).mapNotNull { i ->
+                    val e = entries.optJSONObject(i) ?: return@mapNotNull null
+                    val channelUrl = e.optString("url").ifBlank { e.optString("channel_url") }
+                    if (channelUrl.isBlank()) return@mapNotNull null
+                    ChannelInfo(
+                        name = e.optString("title").ifBlank { e.optString("channel") },
+                        url = channelUrl,
+                        thumbnail = firstThumbnail(e),
+                        subscribers = e.optLong("channel_follower_count", 0)
+                    )
+                }
+                if (list.isEmpty()) throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
+                list
+            }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+        }
+
+    data class CommentItem(val author: String, val text: String, val likes: Long, val avatar: String?)
+
+    /** Top comments. Slow by nature: the engine has to fetch the watch page and the comment threads. */
+    suspend fun comments(url: String, limit: Int = 20): Result<List<CommentItem>> = withContext(Dispatchers.IO) {
+        runCatching {
+            ensureInitialized()
+            val request = YoutubeDLRequest(url)
+                .addOption("--dump-single-json")
+                .addOption("--skip-download")
+                .addOption("--no-warnings")
+                .addOption("--write-comments")
+                .addOption("--extractor-args", "youtube:comment_sort=top;max_comments=$limit,all,$limit")
+            val response = YoutubeDL.getInstance().execute(request, null, null)
+            val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+                ?: throw IllegalStateException(Tr.t("لم نتمكن من قراءة التعليقات"))
+            val arr = JSONObject(json).optJSONArray("comments")
+                ?: throw IllegalStateException(Tr.t("لا توجد تعليقات متاحة"))
+            (0 until minOf(arr.length(), limit)).mapNotNull { i ->
+                val c = arr.optJSONObject(i) ?: return@mapNotNull null
+                val text = c.optString("text")
+                if (text.isBlank()) return@mapNotNull null
+                CommentItem(
+                    author = c.optString("author"),
+                    text = text,
+                    likes = c.optLong("like_count", 0),
+                    avatar = c.optString("author_thumbnail").takeIf { it.isNotBlank() }
+                )
+            }
+        }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+    }
+
+    /** Suggestions built from a real search on the title; YouTube's own up-next list is gone. */
+    suspend fun related(url: String, title: String): Result<List<PlaylistEntry>> {
+        val query = title.trim().take(70)
+        if (query.isBlank()) return Result.success(emptyList())
+        val selfId = url.substringAfter("v=", "").substringBefore('&')
+        return search(query, "RELEVANCE", "ALL", limit = 12).map { list ->
+            list.filter { selfId.isBlank() || !it.url.contains(selfId) }.take(10)
         }
     }
 
