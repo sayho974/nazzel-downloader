@@ -125,6 +125,14 @@ class LibraryViewModel @Inject constructor(
             )
         }
         val path = repo.playable(item)
+        if (item.kind == "IMAGE") {
+            val viewer = Intent(context, com.sayho.sayload.ui.image.ImageViewerActivity::class.java)
+                .putExtra("uri", path)
+                .putExtra("title", item.title)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(viewer) }
+            return@launch
+        }
         val intent = Intent(context, PlayerActivity::class.java)
             .putExtra("uri", path)
             .putExtra("title", item.title)
