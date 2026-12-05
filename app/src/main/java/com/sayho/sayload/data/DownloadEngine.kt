@@ -1,6 +1,8 @@
 package com.sayho.sayload.data
 
 import com.sayho.sayload.i18n.Tr
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import android.content.Context
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -615,6 +617,8 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
     /**
      * Downloads one task into [tempDir] and returns the produced media file.
      */
+    private val INNERTUBE_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+
     private val imageExtensions = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp")
 
     fun isImageUrl(url: String): Boolean {
@@ -929,7 +933,113 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         }.recoverCatching { throw IllegalStateException(arabicError(it)) }
     }
 
-    /** Suggestions built from a real search on the title; YouTube's own up-next list is gone. */
+    /**
+     * YouTube's own up-next list, straight from the same innertube "next" endpoint the
+     * web player and SnapTube use. yt-dlp dropped related videos, this still has them.
+     */
+    suspend fun upNext(videoId: String, limit: Int = 20): Result<List<PlaylistEntry>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                if (videoId.isBlank()) throw IllegalStateException(Tr.t("لا توجد مقترحات"))
+                val payload = JSONObject()
+                    .put(
+                        "context",
+                        JSONObject().put(
+                            "client",
+                            JSONObject()
+                                .put("clientName", "WEB")
+                                .put("clientVersion", "2.20240726.00.00")
+                                .put("hl", if (Tr.lang == "ar") "ar" else "en")
+                                .put("gl", "US")
+                        )
+                    )
+                    .put("videoId", videoId)
+                val request = okhttp3.Request.Builder()
+                    .url("https://www.youtube.com/youtubei/v1/next?key=$INNERTUBE_KEY&prettyPrint=false")
+                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
+                    .header("Content-Type", "application/json")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 13; SayLoad) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36")
+                    .header("Accept-Language", if (Tr.lang == "ar") "ar,en;q=0.8" else "en,ar;q=0.8")
+                    .header("X-Youtube-Client-Name", "1")
+                    .header("X-Youtube-Client-Version", "2.20240726.00.00")
+                    .build()
+                val body = okHttpClient.newCall(request).execute().use { it.body?.string() ?: "" }
+                if (body.isBlank()) throw IllegalStateException(Tr.t("لا توجد مقترحات"))
+                val root = JSONObject(body)
+                val results = root.optJSONObject("contents")
+                    ?.optJSONObject("twoColumnWatchNextResults")
+                    ?.optJSONObject("secondaryResults")
+                    ?.optJSONObject("secondaryResults")
+                    ?.optJSONArray("results")
+                    ?: throw IllegalStateException(Tr.t("لا توجد مقترحات"))
+                val out = mutableListOf<PlaylistEntry>()
+                for (i in 0 until results.length()) {
+                    if (out.size >= limit) break
+                    val lockup = results.optJSONObject(i)?.optJSONObject("lockupViewModel") ?: continue
+                    val endpoint = lockup.optJSONObject("rendererContext")
+                        ?.optJSONObject("commandContext")
+                        ?.optJSONObject("onTap")
+                        ?.optJSONObject("innertubeCommand")
+                        ?.optJSONObject("watchEndpoint")
+                    val id = endpoint?.optString("videoId").orEmpty()
+                    if (id.isBlank()) continue
+                    val metadata = lockup.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")
+                    val title = metadata?.optJSONObject("title")?.optString("content").orEmpty()
+                    if (title.isBlank()) continue
+                    val avatar = metadata?.optJSONObject("image")
+                        ?.optJSONObject("decoratedAvatarViewModel")
+                        ?.optJSONObject("avatar")
+                        ?.optJSONObject("avatarViewModel")
+                        ?.optJSONObject("image")
+                        ?.optJSONArray("sources")
+                        ?.optJSONObject(0)
+                        ?.optString("url")
+                    val channel = metadata?.optJSONObject("metadata")
+                        ?.optJSONObject("contentMetadataViewModel")
+                        ?.optJSONArray("metadataRows")
+                        ?.optJSONObject(0)
+                        ?.optJSONArray("metadataParts")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("text")
+                        ?.optString("content").orEmpty()
+                    val badge = lockup.optJSONObject("contentImage")
+                        ?.optJSONObject("thumbnailViewModel")
+                        ?.optJSONArray("overlays")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("thumbnailBottomOverlayViewModel")
+                        ?.optJSONArray("badges")
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("thumbnailBadgeViewModel")
+                        ?.optString("text").orEmpty()
+                    val thumb = "https://i.ytimg.com/vi/$id/mqdefault.jpg"
+                    out += PlaylistEntry(
+                        id = id,
+                        title = title,
+                        url = "https://www.youtube.com/watch?v=$id",
+                        durationSec = durationFromText(badge),
+                        thumbnail = thumb,
+                        uploader = channel,
+                        index = i,
+                        channelName = channel,
+                        channelAvatar = avatar
+                    )
+                }
+                if (out.isEmpty()) throw IllegalStateException(Tr.t("لا توجد مقترحات"))
+                out
+            }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+        }
+
+    private fun durationFromText(text: String): Long {
+        val parts = text.trim().split(':').mapNotNull { it.toLongOrNull() }
+        return when (parts.size) {
+            3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
+            2 -> parts[0] * 60 + parts[1]
+            1 -> parts[0]
+            else -> 0
+        }
+    }
+
+    /** Suggestions built from a real search on the title; used only if up-next fails. */
     suspend fun related(url: String, title: String): Result<List<PlaylistEntry>> {
         val query = title.trim().take(70)
         if (query.isBlank()) return Result.success(emptyList())
