@@ -31,6 +31,8 @@ class NazzelApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        com.sayho.sayload.data.CrashReporter.install(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { com.sayho.sayload.data.CrashReporter.checkPreviousExit(this@NazzelApp) }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             settingsRepository.settings.collect { settings ->
                 com.sayho.sayload.i18n.Tr.lang = settings.language
