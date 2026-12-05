@@ -53,7 +53,10 @@ class DownloadEngine @Inject constructor(
 
     private fun outputName(url: String): String =
         if (url.contains("instagram.com"))
-            "%(uploader_id,uploader,channel|instagram)s__%(id)s.%(ext)s"
+            // Instagram: yt-dlp puts the handle in "channel", the numeric owner id in
+            // "uploader_id" and the display name in "uploader". Name the file
+            // <username>__<media id>, falling back to the numeric id only if the handle is missing.
+            "%(channel,uploader_id|instagram)s__%(id)s.%(ext)s"
         else "%(title).120B.%(ext)s"
 
     /** Extracts the first http(s) link found inside a shared text. */
