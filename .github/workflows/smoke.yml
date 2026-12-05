@@ -69,7 +69,7 @@ jobs:
             tap "$t"; sleep 4; shot "tab-$t"; alive "$t"
           done
           # search on home
-          tap "ابحث أو الصق رابط"; sleep 2; shot 02-search-focus
+          tap "ابحث أو الصق*"; sleep 2; shot 02-search-focus
           adb shell input text 'lofi%shiphop'; sleep 1; adb shell input keyevent 66; sleep 20; shot 03-search-results
           alive search
           adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
