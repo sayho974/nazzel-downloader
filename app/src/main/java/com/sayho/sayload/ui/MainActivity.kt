@@ -39,6 +39,7 @@ import com.sayho.sayload.data.SettingsRepository
 import com.sayho.sayload.ui.browser.BrowserScreen
 import com.sayho.sayload.ui.downloads.DownloadsScreen
 import com.sayho.sayload.ui.about.AboutScreen
+import com.sayho.sayload.ui.home.HomeBus
 import com.sayho.sayload.ui.home.HomeScreen
 import com.sayho.sayload.ui.library.LibraryScreen
 import com.sayho.sayload.ui.music.MusicScreen
@@ -104,6 +105,7 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
                         onClick = {
+                            if (tab.route == "home") HomeBus.requestReset()
                             if (currentRoute != tab.route) {
                                 if (tab.route == "home") {
                                     // go straight back to Home without saving or restoring heavy state
