@@ -268,6 +268,11 @@ class DownloadEngine @Inject constructor(
     }
 
     /** YouTube search: real results, sorted by relevance or upload date, with a real duration filter. */
+    /** HTTP requests used by the last [search] call: 1 for YouTube's own endpoint, 0 on a cache hit. */
+    @Volatile
+    var lastSearchRequests: Int = 0
+        private set
+
     suspend fun search(
         query: String,
         sort: String = "RELEVANCE",
@@ -276,38 +281,210 @@ class DownloadEngine @Inject constructor(
         start: Int = 1
     ): Result<List<PlaylistEntry>> = withContext(Dispatchers.IO) {
         runCatching {
-            ensureInitialized()
             val cacheKey = "$query|$sort|$duration|$limit|$start"
             synchronized(searchCache) {
                 val hit = searchCache[cacheKey]
                 if (hit != null && System.currentTimeMillis() - hit.first < 10 * 60_000L) {
+                    lastSearchRequests = 0
                     return@withContext Result.success(hit.second)
                 }
             }
-            val prefix = if (sort == "DATE") "ytsearchdate" else "ytsearch"
-            val wanted = if (duration == "ALL") limit else limit * 2
-            val fetchCount = if (start > 1) start + wanted - 1 else wanted
-            val target = "$prefix$fetchCount:$query"
-            val request = YoutubeDLRequest(target)
-                .addOption("--dump-single-json")
-                .addOption("--no-warnings")
-                .addOption("--no-cache-dir")
-                .addOption("--flat-playlist")
-                        if (start > 1) request.addOption("--playlist-start", start)
-val response = YoutubeDL.getInstance().execute(request, null, null)
-            val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي نتائج"))
-            val all = parsePlaylist(target, JSONObject(json)).entries
-            val filtered = when (duration) {
-                "SHORT" -> all.filter { it.durationSec in 1..239 }
-                "MEDIUM" -> all.filter { it.durationSec in 240..1200 }
-                "LONG" -> all.filter { it.durationSec > 1200 }
-                else -> all
-            }
-            val result = filtered.take(limit)
+            // YouTube's own search endpoint first: one request, no engine run, no python boot.
+            val direct = if (start <= 1) runCatching { searchInnertube(query, sort, duration, limit) }.getOrNull() else null
+            val result = if (!direct.isNullOrEmpty()) direct
+                else searchViaEngine(query, sort, duration, limit, start)
             synchronized(searchCache) { searchCache[cacheKey] = System.currentTimeMillis() to result }
             result
         }.recoverCatching { throw IllegalStateException(arabicError(it)) }
+    }
+
+    /** The old path: a full yt-dlp run (24+ requests, python boot). Kept as the fallback and for paging. */
+    private suspend fun searchViaEngine(
+        query: String,
+        sort: String,
+        duration: String,
+        limit: Int,
+        start: Int
+    ): List<PlaylistEntry> {
+        ensureInitialized()
+        lastSearchRequests = 0
+        val prefix = if (sort == "DATE") "ytsearchdate" else "ytsearch"
+        val wanted = if (duration == "ALL") limit else limit * 2
+        val fetchCount = if (start > 1) start + wanted - 1 else wanted
+        val target = "$prefix$fetchCount:$query"
+        val request = YoutubeDLRequest(target)
+            .addOption("--dump-single-json")
+            .addOption("--no-warnings")
+            .addOption("--no-cache-dir")
+            .addOption("--flat-playlist")
+        if (start > 1) request.addOption("--playlist-start", start)
+        val response = YoutubeDL.getInstance().execute(request, null, null)
+        val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+            ?: throw IllegalStateException(Tr.t("لم يرجع المحرك أي نتائج"))
+        val all = parsePlaylist(target, JSONObject(json)).entries
+        val filtered = when (duration) {
+            "SHORT" -> all.filter { it.durationSec in 1..239 }
+            "MEDIUM" -> all.filter { it.durationSec in 240..1200 }
+            "LONG" -> all.filter { it.durationSec > 1200 }
+            else -> all
+        }
+        return filtered.take(limit)
+    }
+
+    // ------------------------------------------------ YouTube's own search endpoint
+
+    private fun innertubeParams(sort: String, duration: String, channelsOnly: Boolean = false): String {
+        fun varint(value: Int): ByteArray {
+            var v = value
+            val out = java.io.ByteArrayOutputStream()
+            while (true) {
+                val b = v and 0x7f
+                v = v ushr 7
+                if (v == 0) { out.write(b); break } else out.write(b or 0x80)
+            }
+            return out.toByteArray()
+        }
+        val buf = java.io.ByteArrayOutputStream()
+        if (sort == "DATE") { buf.write(0x08); buf.write(varint(1)) }
+        if (channelsOnly) {
+            // filter field 2 (type) = 2 (channel)
+            val inner = byteArrayOf(0x10) + varint(2)
+            buf.write(0x12); buf.write(varint(inner.size)); buf.write(inner)
+        } else {
+            val dur = when (duration) { "SHORT" -> 1; "MEDIUM" -> 3; "LONG" -> 2; else -> 0 }
+            if (dur != 0) {
+                val inner = byteArrayOf(0x18) + varint(dur)
+                buf.write(0x12); buf.write(varint(inner.size)); buf.write(inner)
+            }
+        }
+        return android.util.Base64.encodeToString(
+            buf.toByteArray(),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP
+        )
+    }
+
+    private fun innertubeSearchBody(query: String, params: String): String {
+        val payload = JSONObject()
+            .put(
+                "context",
+                JSONObject().put(
+                    "client",
+                    JSONObject()
+                        .put("clientName", "MWEB")
+                        .put("clientVersion", "2.20240726.00.00")
+                        .put("hl", if (Tr.lang == "ar") "ar" else "en")
+                        .put("gl", "US")
+                )
+            )
+            .put("query", query)
+        if (params.isNotEmpty()) payload.put("params", params)
+        return payload.toString()
+    }
+
+    private fun innertubeSearchCall(query: String, params: String): Pair<String, Long> {
+        val request = okhttp3.Request.Builder()
+            .url("https://www.youtube.com/youtubei/v1/search?key=$INNERTUBE_KEY&prettyPrint=false")
+            .post(innertubeSearchBody(query, params).toRequestBody("application/json".toMediaType()))
+            .header("Content-Type", "application/json")
+            .header("User-Agent", "Mozilla/5.0 (Linux; Android 13; SayLoad) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36")
+            .header("Accept-Language", if (Tr.lang == "ar") "ar,en;q=0.8" else "en,ar;q=0.8")
+            .build()
+        val started = System.currentTimeMillis()
+        val body = okHttpClient.newCall(request).execute().use { it.body?.string() ?: "" }
+        return body to (System.currentTimeMillis() - started)
+    }
+
+    private fun searchInnertube(query: String, sort: String, duration: String, limit: Int): List<PlaylistEntry> {
+        val params = innertubeParams(sort, duration)
+        val (body, ms) = innertubeSearchCall(query, params)
+        if (body.isBlank()) throw IllegalStateException(Tr.t("لم يرجع المحرك أي نتائج"))
+        lastSearchRequests = 1
+        val videos = mutableListOf<JSONObject>()
+        collectRenderers(JSONObject(body), "videoWithContextRenderer", videos)
+        val entries = videos.mapIndexedNotNull { i, v -> entryFromSearchRenderer(v, i) }
+        android.util.Log.i("SayLoad", "innertube search ms=$ms bytes=${body.length} videos=${entries.size} params=$params")
+        if (entries.isEmpty()) throw IllegalStateException(Tr.t("لم يرجع المحرك أي نتائج"))
+        return entries.take(limit)
+    }
+
+    private fun collectRenderers(node: Any?, name: String, out: MutableList<JSONObject>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject(name)?.let { out.add(it) }
+                val keys = node.keys()
+                while (keys.hasNext()) collectRenderers(node.opt(keys.next()), name, out)
+            }
+            is JSONArray -> for (i in 0 until node.length()) collectRenderers(node.opt(i), name, out)
+        }
+    }
+
+    private fun entryFromSearchRenderer(v: JSONObject, index: Int): PlaylistEntry? {
+        val id = v.optJSONObject("navigationEndpoint")?.optJSONObject("watchEndpoint")
+            ?.optString("videoId").orEmpty().ifBlank { v.optString("videoId") }
+        if (id.isBlank()) return null
+        val title = v.optJSONObject("headline")?.optJSONArray("runs")?.optJSONObject(0)
+            ?.optString("text").orEmpty()
+        if (title.isBlank()) return null
+        val byline = v.optJSONObject("shortBylineText")?.optJSONArray("runs")?.optJSONObject(0)
+        val channelName = byline?.optString("text").orEmpty()
+        val browse = byline?.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")
+        val handle = browse?.optString("canonicalBaseUrl").orEmpty()
+        val channelId = browse?.optString("browseId").orEmpty()
+        val channelUrl = when {
+            handle.startsWith("/@") -> "https://www.youtube.com$handle"
+            channelId.isNotBlank() -> "https://www.youtube.com/channel/$channelId"
+            else -> ""
+        }
+        val durationText = v.optJSONObject("lengthText")?.optJSONArray("runs")?.optJSONObject(0)
+            ?.optString("text").orEmpty()
+        val viewsText = v.optJSONObject("shortViewCountText")?.optJSONArray("runs")?.optJSONObject(0)
+            ?.optString("text").orEmpty()
+        return PlaylistEntry(
+            id = id,
+            title = title,
+            url = "https://www.youtube.com/watch?v=$id",
+            durationSec = parseDurationText(durationText),
+            thumbnail = searchThumbnail(v.optJSONObject("thumbnail")?.optJSONArray("thumbnails")),
+            uploader = channelName,
+            views = parseCountText(viewsText),
+            index = index,
+            channelUrl = channelUrl,
+            channelName = channelName
+        )
+    }
+
+    /** 320x180 thumb when YouTube offers it: a tenth of the bytes of the 720 one. */
+    private fun searchThumbnail(thumbs: JSONArray?): String? {
+        if (thumbs == null) return null
+        var fallback: String? = null
+        for (i in 0 until thumbs.length()) {
+            val u = thumbs.optJSONObject(i)?.optString("url").orEmpty()
+            if (u.isBlank()) continue
+            if (u.contains("mqdefault")) return u
+            if (fallback == null) fallback = u
+        }
+        return fallback
+    }
+
+    private fun parseDurationText(text: String): Long {
+        if (text.isBlank()) return 0
+        var total = 0L
+        for (part in text.trim().split(":")) {
+            val n = part.filter { it.isDigit() }.toLongOrNull() ?: return 0
+            total = total * 60 + n
+        }
+        return total
+    }
+
+    private fun parseCountText(text: String): Long {
+        val digits = text.filter { it.isDigit() }
+        val n = digits.toLongOrNull() ?: return 0
+        val lower = text.lowercase()
+        return when {
+            text.contains("ألف") || lower.contains("k") -> n * 1_000
+            text.contains("مليون") || lower.contains("m") -> n * 1_000_000
+            else -> n
+        }
     }
 
     /** Search suggestions from YouTube's public suggestion endpoint. */
@@ -870,37 +1047,71 @@ val response = YoutubeDL.getInstance().execute(request, null, null)
         }
     }
 
-    /** Channels that match a search, from the engine's channel filtered search. */
+    /** Channels that match a search: one innertube request, engine only as fallback. */
     suspend fun searchChannels(query: String, limit: Int = 12): Result<List<ChannelInfo>> =
         withContext(Dispatchers.IO) {
             runCatching {
-                ensureInitialized()
-                val request = YoutubeDLRequest(searchUrl(query, "EgIQAg%3D%3D"))
-                    .addOption("--dump-single-json")
-                    .addOption("--no-warnings")
-                    .addOption("--no-cache-dir")
-                    .addOption("--flat-playlist")
-                    .addOption("--playlist-end", limit)
-                val response = YoutubeDL.getInstance().execute(request, null, null)
-                val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
-                    ?: throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
-                val entries = JSONObject(json).optJSONArray("entries")
-                    ?: throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
-                val list = (0 until minOf(entries.length(), limit)).mapNotNull { i ->
-                    val e = entries.optJSONObject(i) ?: return@mapNotNull null
-                    val channelUrl = e.optString("url").ifBlank { e.optString("channel_url") }
-                    if (channelUrl.isBlank()) return@mapNotNull null
-                    ChannelInfo(
-                        name = e.optString("title").ifBlank { e.optString("channel") },
-                        url = channelUrl,
-                        thumbnail = firstThumbnail(e),
-                        subscribers = e.optLong("channel_follower_count", 0)
-                    )
-                }
+                val direct = runCatching { channelsInnertube(query, limit) }.getOrNull()
+                val list = if (!direct.isNullOrEmpty()) direct else channelsViaEngine(query, limit)
                 if (list.isEmpty()) throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
                 list
             }.recoverCatching { throw IllegalStateException(arabicError(it)) }
         }
+
+    private fun channelsInnertube(query: String, limit: Int): List<ChannelInfo> {
+        val params = innertubeParams("RELEVANCE", "ALL", channelsOnly = true)
+        val (body, ms) = innertubeSearchCall(query, params)
+        if (body.isBlank()) throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
+        lastSearchRequests = 1
+        val raw = mutableListOf<JSONObject>()
+        collectRenderers(JSONObject(body), "compactChannelRenderer", raw)
+        val list = raw.mapNotNull { c ->
+            val id = c.optString("channelId")
+            val name = c.optJSONObject("displayName")?.optJSONArray("runs")?.optJSONObject(0)
+                ?.optString("text").orEmpty()
+            if (id.isBlank() || name.isBlank()) return@mapNotNull null
+            val avatar = searchThumbnail(c.optJSONObject("thumbnail")?.optJSONArray("thumbnails"))
+                ?.let { if (it.startsWith("//")) "https:$it" else it }
+            ChannelInfo(
+                name = name,
+                url = "https://www.youtube.com/channel/$id",
+                thumbnail = avatar,
+                subscribers = parseCountText(
+                    c.optJSONObject("subscriberCountText")?.optJSONArray("runs")?.optJSONObject(0)
+                        ?.optString("text").orEmpty()
+                )
+            )
+        }
+        android.util.Log.i("SayLoad", "innertube channels ms=$ms bytes=${body.length} found=${list.size}")
+        return list.take(limit)
+    }
+
+    private fun channelsViaEngine(query: String, limit: Int): List<ChannelInfo> {
+        ensureInitialized()
+        lastSearchRequests = 0
+        val request = YoutubeDLRequest(searchUrl(query, "EgIQAg%3D%3D"))
+            .addOption("--dump-single-json")
+            .addOption("--no-warnings")
+            .addOption("--no-cache-dir")
+            .addOption("--flat-playlist")
+            .addOption("--playlist-end", limit)
+        val response = YoutubeDL.getInstance().execute(request, null, null)
+        val json = response.out.lineSequence().firstOrNull { it.trimStart().startsWith("{") }
+            ?: throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
+        val entries = JSONObject(json).optJSONArray("entries")
+            ?: throw IllegalStateException(Tr.t("لا توجد قنوات لهذا البحث"))
+        return (0 until minOf(entries.length(), limit)).mapNotNull { i ->
+            val e = entries.optJSONObject(i) ?: return@mapNotNull null
+            val channelUrl = e.optString("url").ifBlank { e.optString("channel_url") }
+            if (channelUrl.isBlank()) return@mapNotNull null
+            ChannelInfo(
+                name = e.optString("title").ifBlank { e.optString("channel") },
+                url = channelUrl,
+                thumbnail = firstThumbnail(e),
+                subscribers = e.optLong("channel_follower_count", 0)
+            )
+        }
+    }
 
     data class CommentItem(val author: String, val text: String, val likes: Long, val avatar: String?)
 
