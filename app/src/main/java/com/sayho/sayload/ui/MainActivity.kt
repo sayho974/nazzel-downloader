@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,6 +50,12 @@ import com.sayho.sayload.ui.theme.NazzelTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
+object ChannelBus {
+    val request = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+}
+
+private val channelRequest = ChannelBus.request
+
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
@@ -64,12 +71,19 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         askForNotificationPermission()
         val startTab = if (intent?.getBooleanExtra("open_downloads", false) == true) "downloads" else "home"
+        channelRequest.value = intent?.getStringExtra("open_channel")
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = Settings())
             NazzelTheme(settings.theme) {
                 NazzelRoot(settings, startTab)
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        channelRequest.value = intent.getStringExtra("open_channel")
     }
 
     private fun askForNotificationPermission() {
@@ -97,6 +111,14 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val pendingChannel by channelRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingChannel) {
+        val target = pendingChannel
+        if (!target.isNullOrBlank()) {
+            navController.navigate("playlist?url=" + android.net.Uri.encode(target))
+            channelRequest.value = null
+        }
+    }
 
     Scaffold(
         bottomBar = {
