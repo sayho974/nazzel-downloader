@@ -63,17 +63,38 @@ jobs:
           ' "$1"; }
           tap(){ xy=$(dump | find_xy "$1"); if [ -n "$xy" ]; then adb shell input tap $xy; echo "tapped $1 at $xy"; return 0; fi; echo "NOT FOUND: $1"; return 1; }
           alive(){ if adb shell pidof $P >/dev/null; then echo "alive $1"; else echo "PROCESS DEAD $1"; fi; }
+          logmark(){ adb logcat -d 2>/dev/null | grep -o "$1" | tail -1; }
+
           adb shell am start -n $P/.ui.splash.SplashActivity
           sleep 12; shot 01-launch; alive launch
           for t in "المتصفح" "التحميلات" "مكتبتي" "الإعدادات" "الرئيسية"; do
             tap "$t"; sleep 4; shot "tab-$t"; alive "$t"
           done
-          # search on home
-          tap "ابحث أو الصق*"; sleep 2; shot 02-search-focus
-          adb shell input text 'lofi%shiphop'; sleep 1; adb shell input keyevent 66; sleep 20; shot 03-search-results
+
+          # ---- 1. share target: exactly one SayLoad entry for SEND text/plain
+          adb shell cmd package query-activities -a android.intent.action.SEND -t text/plain > $OUT/share-targets.txt 2>&1
+          grep -c "com.sayho.sayload" $OUT/share-targets.txt > $OUT/share-entries.txt
+          echo "SHARE ENTRIES = $(cat $OUT/share-entries.txt)"
+
+          # ---- 2. search, then Home tab must clear query and results
+          tap "ابحث أو الصق*"; sleep 2; adb shell input text 'lofi%shiphop'; sleep 1; adb shell input keyevent 66; sleep 20; shot 03-search-results
           alive search
-          adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
-          # share-in + download from each site
+          grep -c 'lofi shiphop' $OUT/03-search-results.xml > $OUT/search-query-visible.txt
+          echo "QUERY VISIBLE BEFORE RESET = $(cat $OUT/search-query-visible.txt)"
+          tap "الرئيسية"; sleep 4; shot home-after-reset
+          if grep -q 'lofi shiphop' $OUT/home-after-reset.xml; then echo "HOME RESET = FAIL"; else echo "HOME RESET = PASS"; fi
+          alive home-reset
+
+          # ---- 3. multi-select in results: select all, then download the selection
+          tap "ابحث أو الصق*"; sleep 2; adb shell input text 'lofi%shiphop'; adb shell input keyevent 66; sleep 20
+          tap "تحديد الكل"; sleep 2; shot select-all
+          tap "تنزيل (*"; sleep 8
+          adb shell dumpsys power > $OUT/wakelock.txt 2>&1; grep -i sayload $OUT/wakelock.txt | head -5
+          adb shell input keyevent 3; sleep 20
+          echo "BULK MARKER = $(logmark 'bulk added=[0-9]*')"
+          shot select-download; alive select-download
+
+          # ---- 4. share-in download from sites (regression)
           i=0
           for u in "https://vimeo.com/76979871" "https://soundcloud.com/forss/flickermood" "https://www.facebook.com/facebook/videos/10153231379946729/" "https://www.youtube.com/watch?v=jNQXAC9IVRw" "https://archive.org/details/BigBuckBunny_124"; do
             i=$((i+1)); echo "=== SITE $i $u"
@@ -90,13 +111,55 @@ jobs:
           done
           adb shell am start -n $P/.ui.MainActivity --ez open_downloads true; sleep 5
           for k in 1 2 3 4; do sleep 25; shot "downloads-$k"; done
+
+          # ---- 5. player plays through the media session, and keeps playing in background
           tap "التحميلات"; sleep 3
-          tap "Flickermood*"; sleep 8; shot player-audio; alive player-audio
+          tap "Flickermood*"; sleep 10; shot player-audio; alive player-audio
+          adb shell dumpsys media_session > $OUT/media-session-foreground.txt 2>&1
+          adb shell input keyevent 3; sleep 8
+          adb shell dumpsys media_session > $OUT/media-session-background.txt 2>&1
+          grep -E 'state=PlaybackState|state=[0-9]' $OUT/media-session-background.txt | head -5
+          echo "PLAYER MARKER = $(logmark 'player session items=[0-9]*')"
+          adb shell am start -n $P/.ui.MainActivity; sleep 4
+          tap "التحميلات"; sleep 3; tap "How to Share*"; sleep 8; shot player-video; alive player-video
           adb shell input keyevent 4; sleep 2
-          tap "How to Share*"; sleep 8; shot player-video; alive player-video
+
+          # ---- 6. images: download a picture and open the viewer
+          adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png" -n $P/.ui.share.ShareActivity
+          sleep 25; shot image-sheet
+          tap "تنزيل"; sleep 25; shot image-downloaded
+          adb shell 'ls -l /sdcard/Pictures/SayLoad' > $OUT/images.txt 2>&1; cat $OUT/images.txt
+          echo "IMAGE MARKER = $(logmark 'image task [0-9]*')"
           adb shell input keyevent 4; sleep 2
-          tap "الإعدادات"; sleep 2; tap "السجل*" ; sleep 3; shot settings-log
-          # crash reporter test
+          tap "مكتبتي"; sleep 3; tap "صور"; sleep 2; shot library-images
+          tap "PNG*"; sleep 8; shot image-viewer
+          adb shell dumpsys activity activities > $OUT/activities.txt 2>&1
+          grep -c ImageViewerActivity $OUT/activities.txt
+          alive image-viewer
+
+          # ---- 8/10. channels tab, and opening a channel must show videos
+          tap "الرئيسية"; sleep 3
+          tap "ابحث أو الصق*"; sleep 2; adb shell input text 'lofi%girl'; adb shell input keyevent 66; sleep 22
+          echo "SEARCH TIMING = $(logmark 'search ms=[0-9]* results=[0-9]*')"
+          tap "القنوات"; sleep 18; shot channels-tab
+          tap "Lofi Girl*"; sleep 30; shot channel-open
+          if grep -q 'لا توجد فيديوهات' $OUT/channel-open.xml; then echo "CHANNEL OPEN = EMPTY (FAIL)"; else echo "CHANNEL OPEN = LISTED"; fi
+          alive channel-open
+          adb shell input keyevent 4; sleep 3
+
+          # ---- 11. watch screen from a search result
+          tap "الرئيسية"; sleep 3
+          tap "ابحث أو الصق*"; sleep 2; adb shell input text 'lofi%girl'; adb shell input keyevent 66; sleep 22
+          tap "نتيجة"; sleep 30; shot watch-screen
+          adb shell dumpsys activity activities > $OUT/watch-activities.txt 2>&1
+          echo "WATCH ACTIVITY = $(grep -c WatchActivity $OUT/watch-activities.txt)"
+          grep -o 'text="[^"]*"' $OUT/watch-screen.xml | head -25 > $OUT/watch-text.txt
+          adb shell input keyevent 4; sleep 3
+
+          # ---- 7. settings log page (regression)
+          tap "الإعدادات"; sleep 2; tap "السجل*"; sleep 3; shot settings-log
+
+          # ---- crash reporter test
           adb shell am start -n $P/.ui.MainActivity; sleep 5
           adb shell am crash $P; sleep 6; alive after-crash
           adb shell am start -n $P/.ui.MainActivity; sleep 10; shot crash-bar
@@ -106,8 +169,9 @@ jobs:
           adb shell am start -n $P/.ui.MainActivity; sleep 10
           tap "نسخ"; sleep 3; shot crash-copied
           adb logcat -d > $OUT/logcat.txt 2>&1
-          grep -n -E 'FATAL EXCEPTION|AndroidRuntime|ANR in|Process: com.sayho|SIGSEGV|Fatal signal' $OUT/logcat.txt | head -40 > $OUT/crashes.txt
-          adb shell 'find /sdcard -type f -mmin -60 -size +20k 2>/dev/null' > $OUT/files.txt; cat $OUT/files.txt
+          grep -n -E 'FATAL EXCEPTION|ANR in|Process: com.sayho|Fatal signal' $OUT/logcat.txt | head -40 > $OUT/crashes.txt
+          grep -o 'SayLoad: [a-z ]*' $OUT/logcat.txt | sort | uniq -c | head -20 > $OUT/markers.txt
+          adb shell 'find /sdcard -type f -mmin -90 -size +20k 2>/dev/null' > $OUT/files.txt; cat $OUT/files.txt
           adb shell 'run-as com.sayho.sayload ls -R files 2>/dev/null | head -50' > $OUT/appfiles.txt
           exit 0
           EOS
