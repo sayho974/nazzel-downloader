@@ -129,10 +129,12 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
             }
         }
     ) { padding ->
+        androidx.compose.foundation.layout.Column(modifier = Modifier.padding(padding)) {
+        com.sayho.sayload.ui.components.CrashBar()
         NavHost(
             navController = navController,
             startDestination = startTab,
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.weight(1f)
         ) {
             composable("home") { HomeScreen(navController = navController) }
             composable("browser") { BrowserScreen() }
@@ -153,6 +155,7 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
                 route = "playlist?url={url}",
                 arguments = listOf(navArgument("url") { type = NavType.StringType; defaultValue = "" })
             ) { PlaylistScreen() }
+        }
         }
     }
 }
