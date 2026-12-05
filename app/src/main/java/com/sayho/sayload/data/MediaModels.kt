@@ -49,7 +49,8 @@ data class PlaylistEntry(
     val views: Long = 0,
     val index: Int = 0,
     val channelUrl: String = "",
-    val channelName: String = ""
+    val channelName: String = "",
+    val channelAvatar: String? = null
 )
 
 data class PlaylistInfo(
