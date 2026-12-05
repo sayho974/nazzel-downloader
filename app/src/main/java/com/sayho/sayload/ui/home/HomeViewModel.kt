@@ -54,7 +54,9 @@ data class HomeUiState(
     val listsLoading: Boolean = false,
     val quickEntry: PlaylistEntry? = null,
     val quickInfo: MediaInfo? = null,
-    val quickError: String? = null
+    val quickError: String? = null,
+    val selected: Set<String> = emptySet(),
+    val selectMode: Boolean = false
 ) {
     val resultsMode: Boolean get() = searching || searchResults.isNotEmpty() || error != null && searchQuery.isNotBlank()
 }
@@ -251,8 +253,72 @@ class HomeViewModel @Inject constructor(
     fun clearSearch() = _state.update {
         it.copy(
             searchResults = emptyList(), searchQuery = "", suggestions = emptyList(), error = null,
-            channel = null, lists = emptyList(), searchTab = "ALL"
+            channel = null, lists = emptyList(), searchTab = "ALL", selected = emptySet(), selectMode = false,
+            url = "", info = null, quickEntry = null, quickInfo = null, quickError = null
         )
+    }
+
+    // ---- multi-select over whatever results list is showing
+    fun startSelect() = _state.update { it.copy(selectMode = true) }
+
+    fun toggleSelect(url: String) = _state.update { s ->
+        val sel = if (s.selected.contains(url)) s.selected - url else s.selected + url
+        s.copy(selected = sel, selectMode = true)
+    }
+
+    fun selectAllResults() = _state.update {
+        it.copy(selectMode = true, selected = it.searchResults.map { e -> e.url }.toSet())
+    }
+
+    fun clearSelection() = _state.update { it.copy(selectMode = false, selected = emptySet()) }
+
+    fun downloadSelected() {
+        val chosen = _state.value.searchResults.filter { _state.value.selected.contains(it.url) }.take(40)
+        if (chosen.isEmpty()) {
+            _state.update { it.copy(message = Tr.t("اختر عنصراً واحداً على الأقل")) }
+            return
+        }
+        _state.update { it.copy(busy = true, message = Tr.t("جارٍ الإضافة...")) }
+        viewModelScope.launch {
+            var added = 0
+            chosen.forEach { entry ->
+                runCatching {
+                    val info = engine.analyze(entry.url).getOrNull() ?: return@runCatching
+                    val format = info.bestVideo() ?: info.videoFormats().firstOrNull()
+                        ?: info.bestAudio() ?: info.audioFormats().firstOrNull()
+                    if (format != null) {
+                        queue.enqueue(info, format)
+                        added++
+                    }
+                }
+            }
+            DownloadService.start(context)
+            android.util.Log.i("SayLoad", "bulk added=$added")
+            _state.update {
+                it.copy(
+                    busy = false, selectMode = false, selected = emptySet(),
+                    message = Tr.f("أضيف %s ملف للطابور", added)
+                )
+            }
+        }
+    }
+
+    /** Stream preview: resolve a direct stream URL for a result and open the player. */
+    fun previewStream(entry: PlaylistEntry) {
+        _state.update { it.copy(message = Tr.t("جارٍ تجهيز المعاينة...")) }
+        viewModelScope.launch {
+            engine.directUrl(entry.url)
+                .onSuccess { direct ->
+                    val intent = android.content.Intent(context, com.sayho.sayload.ui.player.PlayerActivity::class.java)
+                        .putExtra("uri", direct)
+                        .putExtra("title", entry.title)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(intent) }
+                    android.util.Log.i("SayLoad", "preview ready")
+                    _state.update { it.copy(message = null) }
+                }
+                .onFailure { t -> _state.update { it.copy(message = t.message) } }
+        }
     }
 
     private fun channelMatches(name: String, query: String): Boolean {
