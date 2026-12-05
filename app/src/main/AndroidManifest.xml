@@ -73,6 +73,12 @@
             android:theme="@style/Theme.Nazzel" />
 
         <activity
+            android:name=".ui.watch.WatchActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
+            android:exported="false"
+            android:theme="@style/Theme.Nazzel" />
+
+        <activity
             android:name=".ui.image.ImageViewerActivity"
             android:exported="false"
             android:theme="@style/Theme.Nazzel" />
