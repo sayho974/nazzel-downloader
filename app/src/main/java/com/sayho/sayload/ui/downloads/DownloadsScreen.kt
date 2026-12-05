@@ -1,7 +1,9 @@
 package com.sayho.sayload.ui.downloads
 
-import com.sayho.sayload.i18n.Tr
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,28 +16,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.ArrowCircleDown
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,149 +47,274 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayho.sayload.data.FileNamer
 import com.sayho.sayload.data.db.DownloadEntity
 import com.sayho.sayload.data.db.DownloadStatus
+import com.sayho.sayload.i18n.Tr
 import com.sayho.sayload.ui.components.EmptyState
 import com.sayho.sayload.ui.components.ProgressBar
 import com.sayho.sayload.ui.components.Thumbnail
-
-private val tabTitles = listOf("الجارية", "المكتملة", "الفاشلة", "المجدولة")
+import com.sayho.sayload.ui.home.SayOrange
 
 @Composable
 fun DownloadsScreen(viewModel: DownloadsViewModel = hiltViewModel()) {
     val active by viewModel.active.collectAsStateWithLifecycle()
     val completed by viewModel.completed.collectAsStateWithLifecycle()
-    var tab by remember { mutableIntStateOf(0) }
+    var showQueue by remember { mutableStateOf(false) }
 
     val all = (active + completed).distinctBy { it.id }.sortedByDescending { it.createdAt }
-    val list = viewModel.filter(all, tab)
+    val pending = all.filter { it.status != DownloadStatus.DONE }
+    val done = all.filter { it.status == DownloadStatus.DONE }
 
-    Column(Modifier.fillMaxSize()) {
-        TabRow(
-            selectedTabIndex = tab,
-            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-            contentColor = com.sayho.sayload.ui.home.SayOrange
-        ) {
-            tabTitles.forEachIndexed { index, title ->
-                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(Tr.t(title)) })
+    if (showQueue) {
+        BackHandler { showQueue = false }
+        QueueScreen(pending, viewModel) { showQueue = false }
+    } else {
+        MainList(pending, done, viewModel) { showQueue = true }
+    }
+}
+
+@Composable
+private fun MainList(
+    pending: List<DownloadEntity>,
+    done: List<DownloadEntity>,
+    viewModel: DownloadsViewModel,
+    onOpenQueue: () -> Unit
+) {
+    var query by remember { mutableStateOf<String?>(null) }
+    var kindFilter by remember { mutableStateOf("ALL") }
+    val shown = done
+        .filter { kindFilter == "ALL" || it.kind == kindFilter }
+        .filter { query.isNullOrBlank() || it.title.contains(query!!, ignoreCase = true) }
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (pending.isNotEmpty()) {
+            item {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenQueue() }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        Tr.t("جارٍ التنزيل") + " (" + pending.size + ")",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+            }
+            item { PendingRow(pending.first(), viewModel, compact = true) }
+        }
+        item {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    Tr.t("تم التنزيل"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { kindFilter = when (kindFilter) { "ALL" -> "VIDEO"; "VIDEO" -> "AUDIO"; else -> "ALL" } }) {
+                    Icon(Icons.Filled.FilterList, contentDescription = Tr.t("تصفية"), tint = if (kindFilter == "ALL") MaterialTheme.colorScheme.onSurface else SayOrange)
+                }
+                IconButton(onClick = viewModel::clearCompleted) {
+                    Icon(Icons.Filled.Delete, contentDescription = Tr.t("مسح المكتملة"))
+                }
+                IconButton(onClick = { query = if (query == null) "" else null }) {
+                    Icon(Icons.Filled.Search, contentDescription = Tr.t("بحث"))
+                }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            AssistChip(onClick = viewModel::pauseAll, label = { Text(Tr.t("إيقاف الكل")) })
-            AssistChip(onClick = viewModel::resumeAll, label = { Text(Tr.t("استئناف الكل")) })
-            AssistChip(onClick = viewModel::cancelAll, label = { Text(Tr.t("إلغاء الكل")) })
-            if (tab == 1) AssistChip(onClick = viewModel::clearCompleted, label = { Text(Tr.t("مسح المكتملة")) })
+        if (query != null) {
+            item {
+                OutlinedTextField(
+                    value = query ?: "",
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(Tr.t("بحث")) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
         }
-        if (list.isEmpty()) {
+        if (shown.isEmpty()) {
+            item { EmptyState(Tr.t("لا توجد عناصر في هذا القسم")) }
+        } else {
+            items(shown, key = { it.id }) { task -> DoneRow(task, viewModel) }
+        }
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+}
+
+@Composable
+private fun QueueScreen(pending: List<DownloadEntity>, viewModel: DownloadsViewModel, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = Tr.t("رجوع")) }
+            Text(
+                Tr.t("جارٍ التنزيل"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = viewModel::cancelAll) { Icon(Icons.Filled.Delete, contentDescription = Tr.t("إلغاء الكل")) }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clickable { viewModel.resumeAll() }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.ArrowCircleDown, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(Tr.t("متابعة الكل"), style = MaterialTheme.typography.bodyMedium)
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clickable { viewModel.pauseAll() }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.PauseCircle, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(Tr.t("إيقاف الكل"), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (pending.isEmpty()) {
             EmptyState(Tr.t("لا توجد عناصر في هذا القسم"))
         } else {
             LazyColumn(Modifier.fillMaxSize()) {
-                items(list, key = { it.id }) { task ->
-                    DownloadCard(
-                        task = task,
-                        onPause = { viewModel.pause(task.id) },
-                        onResume = { viewModel.resume(task.id) },
-                        onCancel = { viewModel.cancel(task.id) },
-                        onRetry = { viewModel.retry(task.id) },
-                        onUp = { viewModel.move(task.id, true) },
-                        onDown = { viewModel.move(task.id, false) }
-                    )
+                items(pending, key = { it.id }) { task -> PendingRow(task, viewModel, compact = false) }
+            }
+        }
+    }
+}
+
+private fun statusText(task: DownloadEntity): String = when (task.status) {
+    DownloadStatus.RUNNING -> FileNamer.formatSpeed(task.speedBps)
+    DownloadStatus.PAUSED -> Tr.t("متوقف مؤقتاً")
+    DownloadStatus.QUEUED -> Tr.t("في الانتظار")
+    DownloadStatus.WAITING_NETWORK -> Tr.t("بانتظار الشبكة")
+    DownloadStatus.SCHEDULED -> Tr.t("مجدول")
+    DownloadStatus.FAILED -> task.error ?: Tr.t("فشل التحميل")
+    else -> ""
+}
+
+@Composable
+private fun PendingRow(task: DownloadEntity, viewModel: DownloadsViewModel, compact: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Thumbnail(task.thumbnail, Modifier.size(width = 104.dp, height = 62.dp), corner = 8)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(task.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            ProgressBar(task.progress)
+            Spacer(Modifier.height(4.dp))
+            Row {
+                Text(
+                    "${(task.progress * 100).let { String.format(java.util.Locale.US, "%.1f", it) }}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    statusText(task),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (task.status == DownloadStatus.FAILED || task.status == DownloadStatus.WAITING_NETWORK)
+                        MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        if (!compact) {
+            val running = task.status == DownloadStatus.RUNNING
+            IconButton(onClick = {
+                when {
+                    running -> viewModel.pause(task.id)
+                    task.status == DownloadStatus.FAILED -> viewModel.retry(task.id)
+                    else -> viewModel.resume(task.id)
                 }
+            }) {
+                Icon(
+                    when {
+                        running -> Icons.Outlined.PauseCircle
+                        task.status == DownloadStatus.FAILED -> Icons.Filled.Refresh
+                        else -> Icons.Outlined.ArrowCircleDown
+                    },
+                    contentDescription = null
+                )
+            }
+            IconButton(onClick = { viewModel.cancel(task.id) }) {
+                Icon(Icons.Filled.Delete, contentDescription = Tr.t("إلغاء"))
             }
         }
     }
 }
 
 @Composable
-private fun DownloadCard(
-    task: DownloadEntity,
-    onPause: () -> Unit,
-    onResume: () -> Unit,
-    onCancel: () -> Unit,
-    onRetry: () -> Unit,
-    onUp: () -> Unit,
-    onDown: () -> Unit
-) {
-    Card(
-        modifier = Modifier
+private fun DoneRow(task: DownloadEntity, viewModel: DownloadsViewModel) {
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        shape = RoundedCornerShape(0.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Thumbnail(task.thumbnail, Modifier.size(width = 96.dp, height = 56.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        task.title,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        listOfNotNull(
-                            task.qualityLabel,
-                            task.kind.let { if (it == "AUDIO") Tr.t("صوت") else Tr.t("فيديو") },
-                            FileNamer.formatBytes(task.totalBytes).takeIf { task.totalBytes > 0 }
-                        ).joinToString(" • "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        Thumbnail(task.thumbnail, Modifier.size(width = 104.dp, height = 70.dp), corner = 8)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.title + if (task.qualityLabel.isNotBlank()) " (" + task.qualityLabel + ")" else "",
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!task.subtitlesLang.isNullOrBlank()) {
+                    Icon(Icons.Filled.ClosedCaption, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }
-            Spacer(Modifier.height(8.dp))
-            when (task.status) {
-                DownloadStatus.RUNNING -> {
-                    ProgressBar(task.progress)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${(task.progress * 100).toInt()}٪ • ${FileNamer.formatSpeed(task.speedBps)} • " +
-                            Tr.f("متبقي %s", FileNamer.formatDuration(task.etaSeconds)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (task.totalBytes > 0) {
+                    Text("MB " + String.format(java.util.Locale.US, "%.1f", task.totalBytes / 1048576.0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                DownloadStatus.PAUSED -> Text(Tr.t("متوقف مؤقتاً"), style = MaterialTheme.typography.labelSmall)
-                DownloadStatus.QUEUED -> Text(Tr.t("في الانتظار"), style = MaterialTheme.typography.labelSmall)
-                DownloadStatus.WAITING_NETWORK -> Text(
-                    Tr.t("بانتظار الشبكة"), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-                DownloadStatus.SCHEDULED -> Text(Tr.t("مجدول"), style = MaterialTheme.typography.labelSmall)
-                DownloadStatus.FAILED -> Text(
-                    task.error ?: Tr.t("فشل التحميل"),
+                Text(
+                    if (task.kind == "AUDIO") Tr.t("صوت") else Tr.t("فيديو"),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-                DownloadStatus.DONE -> Text(
-                    Tr.f("مكتمل • %s", FileNamer.formatBytes(task.totalBytes)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                if (task.status == DownloadStatus.RUNNING) {
-                    IconButton(onClick = onPause) { Icon(Icons.Filled.Pause, contentDescription = Tr.t("إيقاف")) }
-                }
-                if (task.status == DownloadStatus.PAUSED || task.status == DownloadStatus.WAITING_NETWORK) {
-                    IconButton(onClick = onResume) { Icon(Icons.Filled.PlayArrow, contentDescription = Tr.t("استئناف")) }
-                }
-                if (task.status == DownloadStatus.FAILED) {
-                    IconButton(onClick = onRetry) { Icon(Icons.Filled.Refresh, contentDescription = Tr.t("إعادة المحاولة")) }
-                }
-                if (task.status == DownloadStatus.QUEUED || task.status == DownloadStatus.PAUSED) {
-                    IconButton(onClick = onUp) { Icon(Icons.Filled.ArrowUpward, contentDescription = Tr.t("أعلى")) }
-                    IconButton(onClick = onDown) { Icon(Icons.Filled.ArrowDownward, contentDescription = Tr.t("أسفل")) }
-                }
-                if (task.status != DownloadStatus.DONE) {
-                    IconButton(onClick = onCancel) { Icon(Icons.Filled.Close, contentDescription = Tr.t("إلغاء")) }
-                }
+        }
+        Box {
+            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = null) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(Tr.t("حذف من القائمة")) },
+                    onClick = { menu = false; viewModel.cancel(task.id) }
+                )
             }
         }
     }
