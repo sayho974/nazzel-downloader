@@ -68,7 +68,7 @@ object Tr {
         "الأقدم أولاً" to "Oldest first",
         "الأكثر صلة" to "Most relevant",
         "الأكثر مشاهدة" to "Most viewed",
-        "الإصدار 1.0.7 (8) • محرك التحميل %s" to "Version 1.0.7 (8) • engine %s",
+        "الإصدار 1.0.8 (9) • محرك التحميل %s" to "Version 1.0.8 (9) • engine %s",
         "الإعدادات" to "Settings",
         "الاسم" to "Name",
         "الافتراضي: username__mediaid" to "Default: username__mediaid",
