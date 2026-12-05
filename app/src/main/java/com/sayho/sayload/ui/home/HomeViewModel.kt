@@ -394,11 +394,6 @@ class HomeViewModel @Inject constructor(
 
     fun dismissQuick() = _state.update { it.copy(quickEntry = null, quickInfo = null, quickError = null) }
 
-    fun quickMoreFormats() {
-        val info = _state.value.quickInfo ?: return
-        _state.update { it.copy(info = info, quickEntry = null, quickInfo = null, quickError = null) }
-    }
-
     fun quickDownload(format: FormatOption) {
         val info = _state.value.quickInfo ?: return
         viewModelScope.launch {
