@@ -123,6 +123,8 @@ fun MediaRow(
 fun ProgressBar(progress: Float, modifier: Modifier = Modifier) {
     LinearProgressIndicator(
         progress = { progress.coerceIn(0f, 1f) },
+        color = com.sayho.sayload.ui.home.SayOrange,
+        trackColor = MaterialTheme.colorScheme.surfaceVariant,
         modifier = modifier
             .fillMaxWidth()
             .height(6.dp)
