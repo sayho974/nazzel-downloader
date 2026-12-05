@@ -1,0 +1,5 @@
+65206:12-05 13:04:45.810  3545  3545 E AndroidRuntime: FATAL EXCEPTION: main
+65207:12-05 13:04:45.810  3545  3545 E AndroidRuntime: Process: com.sayho.sayload, PID: 3545
+66498:12-05 13:05:21.453 11068 11068 E AndroidRuntime: FATAL EXCEPTION: main
+66499:12-05 13:05:21.453 11068 11068 E AndroidRuntime: Process: com.sayho.sayload, PID: 11068
+66547:12-05 13:05:26.510   484   588 I WindowManager: ANR in Window{dd33a3d u0 com.sayho.sayload/com.sayho.sayload.ui.MainActivity}. Reason:dd33a3d com.sayho.sayload/com.sayho.sayload.ui.MainActivity (server) is not responding. Waited 5004ms for FocusEvent(hasFocus=false)

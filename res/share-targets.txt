@@ -1,0 +1,295 @@
+7 activities found:
+  Activity #0:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    ActivityInfo:
+      name=com.google.android.apps.docs.common.shareitem.UploadMenuActivity
+      packageName=com.google.android.apps.docs
+      enabled=true exported=true directBootAware=false
+      taskAffinity=null targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_MULTIPLE flags=0x310220 privateFlags=0x2 theme=0x7f1401ea
+      screenOrientation=-1 configChanges=0x4b3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=com.google.android.apps.docs.drive.DriveApplication
+        packageName=com.google.android.apps.docs
+        labelRes=0x7f1300cb nonLocalizedLabel=null icon=0x7f080289 banner=0x0
+        className=com.google.android.apps.docs.drive.DriveApplication
+        processName=com.google.android.apps.docs
+        taskAffinity=com.google.android.apps.docs
+        uid=10131 flags=0x28cbbe45 privateFlags=0x8c081010 theme=0x0
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/product/app/Drive/Drive.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro]
+        seinfo=default:targetSdkVersion=33
+        seinfoUser=:complete
+        dataDir=/data/user/0/com.google.android.apps.docs
+        deviceProtectedDataDir=/data/user_de/0/com.google.android.apps.docs
+        credentialProtectedDataDir=/data/user/0/com.google.android.apps.docs
+        sharedLibraryFiles=[/system/framework/org.apache.http.legacy.jar, /system_ext/framework/androidx.window.extensions.jar, /system_ext/framework/androidx.window.sidecar.jar]
+        enabled=true minSdkVersion=23 targetSdkVersion=33 versionCode=212806151 targetSandboxVersion=1
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        networkSecurityConfigRes=0x7f160018
+        category=7
+        HiddenApiEnforcementPolicy=2
+        usesNonSdkApi=false
+        allowsPlaybackCapture=true
+        gwpAsanMode=1
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
+  Activity #1:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    labelRes=0x7f150a36 nonLocalizedLabel=null icon=0x0
+    ActivityInfo:
+      name=com.google.android.apps.messaging.ui.conversationlist.ShareIntentActivity
+      packageName=com.google.android.apps.messaging
+      enabled=true exported=true directBootAware=false
+      taskAffinity=com.google.android.apps.messaging targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_SINGLE_TASK flags=0x310220 privateFlags=0x2 theme=0x7f1601b6
+      screenOrientation=2 configChanges=0x4a3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=com.google.android.apps.messaging.platform.BuglePlatform_Application
+        packageName=com.google.android.apps.messaging
+        labelRes=0x7f1500a5 nonLocalizedLabel=null icon=0x7f110000 banner=0x0
+        className=com.google.android.apps.messaging.platform.BuglePlatform_Application
+        processName=com.google.android.apps.messaging
+        taskAffinity=com.google.android.apps.messaging
+        uid=10113 flags=0x38cbbe45 privateFlags=0x8c081118 theme=0x7f1601b3
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/product/priv-app/PrebuiltBugle/PrebuiltBugle.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro]
+        seinfo=default:privapp:targetSdkVersion=33
+        seinfoUser=:complete
+        dataDir=/data/user/0/com.google.android.apps.messaging
+        deviceProtectedDataDir=/data/user_de/0/com.google.android.apps.messaging
+        credentialProtectedDataDir=/data/user/0/com.google.android.apps.messaging
+        sharedLibraryFiles=[/system/framework/org.apache.http.legacy.jar, /system_ext/framework/androidx.window.extensions.jar, /system_ext/framework/androidx.window.sidecar.jar]
+        enabled=true minSdkVersion=33 targetSdkVersion=33 versionCode=163204880 targetSandboxVersion=1
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        category=4
+        HiddenApiEnforcementPolicy=2
+        usesNonSdkApi=false
+        allowsPlaybackCapture=true
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
+  Activity #2:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    ActivityInfo:
+      name=com.android.bluetooth.opp.BluetoothOppLauncherActivity
+      packageName=com.google.android.bluetooth
+      labelRes=0x7f0c0028 nonLocalizedLabel=null icon=0x0 banner=0x0
+      enabled=false exported=true directBootAware=true
+      taskAffinity=com.google.android.bluetooth targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_MULTIPLE flags=0x310200 privateFlags=0x2 theme=0x1030239
+      screenOrientation=-1 configChanges=0x3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=com.android.bluetooth.btservice.AdapterApp
+        packageName=com.google.android.bluetooth
+        labelRes=0x7f0c0005 nonLocalizedLabel=null icon=0x7f0a0000 banner=0x0
+        className=com.android.bluetooth.btservice.AdapterApp
+        processName=com.google.android.bluetooth
+        taskAffinity=com.google.android.bluetooth
+        uid=1002 flags=0x20c8be45 privateFlags=0x8c401168 theme=0x0
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/apex/com.android.btservices/app/BluetoothGoogle@331911000/BluetoothGoogle.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro]
+        seinfo=bluetooth:privapp:targetSdkVersion=33
+        seinfoUser=:complete
+        dataDir=/data/user_de/0/com.google.android.bluetooth
+        deviceProtectedDataDir=/data/user_de/0/com.google.android.bluetooth
+        credentialProtectedDataDir=/data/user/0/com.google.android.bluetooth
+        enabled=true minSdkVersion=33 targetSdkVersion=33 versionCode=33 targetSandboxVersion=1
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        HiddenApiEnforcementPolicy=0
+        usesNonSdkApi=true
+        allowsPlaybackCapture=true
+        memtagMode=1
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
+  Activity #3:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    ActivityInfo:
+      name=com.google.android.gm.ComposeActivityGmailExternal
+      packageName=com.google.android.gm
+      labelRes=0x7f1501c4 nonLocalizedLabel=null icon=0x0 banner=0x0
+      enabled=true exported=true directBootAware=false
+      taskAffinity=com.google.android.gm targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_MULTIPLE flags=0x312200 privateFlags=0x2 theme=0x7f1602ba
+      screenOrientation=-1 configChanges=0x3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=com.google.android.apps.gmail.application.tiktok.Hub_Application
+        packageName=com.google.android.gm
+        labelRes=0x7f1501c4 nonLocalizedLabel=null icon=0x7f110017 banner=0x0
+        className=com.google.android.apps.gmail.application.tiktok.Hub_Application
+        processName=com.google.android.gm
+        taskAffinity=com.google.android.gm
+        uid=10142 flags=0x38dbbe45 privateFlags=0xac880510 theme=0x7f1609ed
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/product/app/PrebuiltGmail/PrebuiltGmail.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro]
+        seinfo=default:targetSdkVersion=33
+        seinfoUser=:complete
+        dataDir=/data/user/0/com.google.android.gm
+        deviceProtectedDataDir=/data/user_de/0/com.google.android.gm
+        credentialProtectedDataDir=/data/user/0/com.google.android.gm
+        sharedLibraryFiles=[/system/framework/org.apache.http.legacy.jar, /system_ext/framework/androidx.window.extensions.jar, /system_ext/framework/androidx.window.sidecar.jar]
+        enabled=true minSdkVersion=23 targetSdkVersion=33 versionCode=63675156 targetSandboxVersion=1
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        networkSecurityConfigRes=0x7f180033
+        category=7
+        HiddenApiEnforcementPolicy=2
+        usesNonSdkApi=false
+        allowsPlaybackCapture=true
+        gwpAsanMode=1
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
+  Activity #4:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    ActivityInfo:
+      name=com.google.android.gms.nearby.sharing.ShareSheetActivity
+      packageName=com.google.android.gms
+      labelRes=0x7f1c00b8 nonLocalizedLabel=null icon=0x7f0808f8 banner=0x0
+      processName=com.google.android.gms.ui
+      enabled=true exported=true directBootAware=false
+      taskAffinity=com.google.android.gms targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_SINGLE_INSTANCE flags=0x311226 privateFlags=0x2 theme=0x7f16062a
+      screenOrientation=-1 configChanges=0x3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=co.g.App
+        packageName=com.google.android.gms
+        labelRes=0x7f1c0034 nonLocalizedLabel=null icon=0x7f0803f3 banner=0x0
+        className=co.g.App
+        processName=com.google.android.gms
+        taskAffinity=com.google.android.gms
+        uid=10119 flags=0xa0cabe45 privateFlags=0xa8089118 theme=0x0
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCore.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro]
+        seinfo=default:privapp:targetSdkVersion=33
+        seinfoUser=:complete
+        dataDir=/data/user/0/com.google.android.gms
+        deviceProtectedDataDir=/data/user_de/0/com.google.android.gms
+        credentialProtectedDataDir=/data/user/0/com.google.android.gms
+        sharedLibraryFiles=[/system/framework/org.apache.http.legacy.jar, /system/framework/com.android.media.remotedisplay.jar, /system/framework/com.android.location.provider.jar, /system_ext/framework/androidx.window.extensions.jar, /system_ext/framework/androidx.window.sidecar.jar]
+        enabled=true minSdkVersion=31 targetSdkVersion=33 versionCode=231818047 targetSandboxVersion=1
+        manageSpaceActivityName=co.g.Space
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        networkSecurityConfigRes=0x7f19005c
+        HiddenApiEnforcementPolicy=2
+        usesNonSdkApi=false
+        allowsPlaybackCapture=true
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
+  Activity #5:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    ActivityInfo:
+      name=com.google.android.accessibility.selecttospeak.popup.SelectToSpeakPopupActivity
+      packageName=com.google.android.marvin.talkback
+      labelRes=0x7f140a49 nonLocalizedLabel=null icon=0x0 banner=0x0
+      enabled=true exported=true directBootAware=false
+      taskAffinity=com.google.android.marvin.talkback targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_MULTIPLE flags=0x310200 privateFlags=0x2 theme=0x7f150247
+      screenOrientation=-1 configChanges=0x3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=com.google.android.accessibility.talkback.TalkBackApplication
+        packageName=com.google.android.marvin.talkback
+        labelRes=0x7f140071 nonLocalizedLabel=null icon=0x7f08021e banner=0x0
+        className=com.google.android.accessibility.talkback.TalkBackApplication
+        processName=com.google.android.marvin.talkback
+        taskAffinity=com.google.android.marvin.talkback
+        uid=10145 flags=0x20cbbe45 privateFlags=0x8c081100 theme=0x0
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/product/app/talkback/talkback.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro, /vendor/overlay/EmulatorTalkBackOverlay/EmulatorTalkBackOverlay.apk]
+        seinfo=default:targetSdkVersion=34
+        seinfoUser=:complete
+        dataDir=/data/user/0/com.google.android.marvin.talkback
+        deviceProtectedDataDir=/data/user_de/0/com.google.android.marvin.talkback
+        credentialProtectedDataDir=/data/user/0/com.google.android.marvin.talkback
+        sharedLibraryFiles=[/system_ext/framework/androidx.window.extensions.jar, /system_ext/framework/androidx.window.sidecar.jar]
+        enabled=true minSdkVersion=26 targetSdkVersion=34 versionCode=60137257 targetSandboxVersion=1
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        HiddenApiEnforcementPolicy=2
+        usesNonSdkApi=false
+        allowsPlaybackCapture=true
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
+  Activity #6:
+    priority=0 preferredOrder=0 match=0x608000 specificIndex=-1 isDefault=true
+    ActivityInfo:
+      name=com.sayho.sayload.ui.share.ShareActivity
+      packageName=com.sayho.sayload
+      enabled=true exported=true directBootAware=false
+      taskAffinity=null targetActivity=null persistableMode=PERSIST_ROOT_ONLY
+      launchMode=LAUNCH_SINGLE_TASK flags=0x3102a0 privateFlags=0x2 theme=0x7f13029f
+      screenOrientation=-1 configChanges=0x3 softInputMode=0x0
+      lockTaskLaunchMode=LOCK_TASK_LAUNCH_MODE_DEFAULT
+      resizeMode=RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION
+      knownActivityEmbeddingCerts={}
+      ApplicationInfo:
+        name=com.sayho.sayload.NazzelApp
+        packageName=com.sayho.sayload
+        labelRes=0x7f12001c nonLocalizedLabel=null icon=0x7f0f0000 banner=0x0
+        className=com.sayho.sayload.NazzelApp
+        processName=com.sayho.sayload
+        taskAffinity=com.sayho.sayload
+        uid=10174 flags=0x30d8be44 privateFlags=0x8c001100 theme=0x7f13029e
+        requiresSmallestWidthDp=0 compatibleWidthLimitDp=0 largestWidthLimitDp=0
+        sourceDir=/data/app/~~mxtWPUHBkUGr8YJGicbXQA==/com.sayho.sayload-HqNNlv5PvXko6Jv-Nh3t7g==/base.apk
+        resourceDirs=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk]
+        overlayPaths=[/product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk, /data/resource-cache/com.android.systemui-neutral-0hLC.frro, /data/resource-cache/com.android.systemui-accent-1mX7.frro]
+        seinfo=default:targetSdkVersion=35
+        seinfoUser=:complete
+        dataDir=/data/user/0/com.sayho.sayload
+        deviceProtectedDataDir=/data/user_de/0/com.sayho.sayload
+        credentialProtectedDataDir=/data/user/0/com.sayho.sayload
+        enabled=true minSdkVersion=24 targetSdkVersion=35 versionCode=14 targetSandboxVersion=1
+        supportsRtl=true
+        fullBackupContent=true
+        crossProfile=false
+        HiddenApiEnforcementPolicy=2
+        usesNonSdkApi=false
+        allowsPlaybackCapture=true
+        nativeHeapZeroInitialized=0
+        enableOnBackInvokedCallback=false
+        createTimestamp=114876
