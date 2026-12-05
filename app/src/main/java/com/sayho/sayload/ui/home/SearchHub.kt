@@ -1,6 +1,8 @@
 package com.sayho.sayload.ui.home
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,9 +31,11 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -363,10 +367,13 @@ fun LazyListScope.searchHub(
                         )
                     }
                 }
-                Button(
-                    onClick = { navController.navigate("playlist?url=" + android.net.Uri.encode(channel.url)) },
-                    colors = ButtonDefaults.buttonColors(containerColor = SayOrange, contentColor = SayNavy)
-                ) { Text(Tr.t("فتح القناة")) }
+                Column(horizontalAlignment = Alignment.End) {
+                    Button(
+                        onClick = { navController.navigate("playlist?url=" + android.net.Uri.encode(channel.url)) },
+                        colors = ButtonDefaults.buttonColors(containerColor = SayOrange, contentColor = SayNavy)
+                    ) { Text(Tr.t("فتح القناة")) }
+                    TextButton(onClick = viewModel::selectAllResults) { Text(Tr.t("تحديد الكل")) }
+                }
             }
         }
     }
@@ -390,8 +397,48 @@ fun LazyListScope.searchHub(
         item { com.sayho.sayload.ui.components.SkeletonRows(5) }
     }
 
+    if (state.searchResults.isNotEmpty()) {
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (!state.selectMode) {
+                    TextButton(onClick = viewModel::startSelect) { Text(Tr.t("تحديد متعدد")) }
+                    TextButton(onClick = viewModel::selectAllResults) { Text(Tr.t("تحديد الكل")) }
+                } else {
+                    Text(
+                        Tr.f("المحدد %s", state.selected.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = viewModel::selectAllResults) { Text(Tr.t("الكل")) }
+                        TextButton(onClick = viewModel::clearSelection) { Text(Tr.t("مسح")) }
+                        Button(
+                            onClick = viewModel::downloadSelected,
+                            enabled = state.selected.isNotEmpty() && !state.busy,
+                            colors = ButtonDefaults.buttonColors(containerColor = SayOrange, contentColor = SayNavy)
+                        ) { Text(Tr.f("تنزيل (%s)", state.selected.size)) }
+                    }
+                }
+            }
+        }
+    }
+
     items(state.searchResults) { entry ->
-        VideoRow(entry, onOpen = { viewModel.openEntry(entry) }, onDownload = { viewModel.openQuick(entry) })
+        VideoRow(
+            entry = entry,
+            onOpen = { if (state.selectMode) viewModel.toggleSelect(entry.url) else viewModel.openEntry(entry) },
+            onDownload = { viewModel.openQuick(entry) },
+            selected = state.selected.contains(entry.url),
+            selectMode = state.selectMode,
+            onLongPress = { viewModel.toggleSelect(entry.url) },
+            onPreview = { viewModel.previewStream(entry) }
+        )
     }
 
     if (state.searchResults.isNotEmpty()) {
@@ -447,15 +494,28 @@ private fun SiteIcon(label: String, color: Color, letter: String?, onClick: () -
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun VideoRow(entry: PlaylistEntry, onOpen: () -> Unit, onDownload: (() -> Unit)?) {
+private fun VideoRow(
+    entry: PlaylistEntry,
+    onOpen: () -> Unit,
+    onDownload: (() -> Unit)?,
+    selected: Boolean = false,
+    selectMode: Boolean = false,
+    onLongPress: (() -> Unit)? = null,
+    onToggle: () -> Unit = {},
+    onPreview: (() -> Unit)? = null
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onOpen() }
+            .combinedClickable(onClick = onOpen, onLongClick = onLongPress)
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.Top
     ) {
+        if (selectMode) {
+            Checkbox(checked = selected, onCheckedChange = { onToggle() })
+        }
         Box {
             Thumbnail(entry.thumbnail, Modifier.size(width = 140.dp, height = 80.dp))
             if (entry.durationSec > 0) {
@@ -482,6 +542,11 @@ private fun VideoRow(entry: PlaylistEntry, onOpen: () -> Unit, onDownload: (() -
             ).joinToString(" • ")
             if (meta.isNotBlank()) {
                 Text(meta, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (!selectMode && onPreview != null) {
+            IconButton(onClick = onPreview) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = Tr.t("معاينة"), tint = SayOrange)
             }
         }
         if (onDownload != null) {
