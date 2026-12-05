@@ -43,11 +43,6 @@
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Nazzel">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -74,6 +69,11 @@
             android:name=".ui.player.PlayerActivity"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
             android:supportsPictureInPicture="true"
+            android:exported="false"
+            android:theme="@style/Theme.Nazzel" />
+
+        <activity
+            android:name=".ui.image.ImageViewerActivity"
             android:exported="false"
             android:theme="@style/Theme.Nazzel" />
 
