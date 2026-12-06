@@ -141,6 +141,8 @@ jobs:
           tap "الرئيسية"; sleep 3
           tap "ابحث أو الصق*"; sleep 2; adb shell input text 'lofi%girl'; adb shell input keyevent 66; sleep 22
           echo "SEARCH TIMING = $(logmark 'search ms=[0-9]* results=[0-9]*')"
+          echo "UPDATE CHECK = $(logmark 'update check current=[^ ]* latest=[^ ]* newer=[a-z]*')" > $OUT/update-check.txt
+          echo "IN-APP UPDATE BANNER = $(dump | grep -c 'إصدار جديد')"
           tap "القنوات"; sleep 18; shot channels-tab
           tap "Lofi Girl*"; sleep 30; shot channel-open
           if grep -q 'لا توجد فيديوهات' $OUT/channel-open.xml; then echo "CHANNEL OPEN = EMPTY (FAIL)"; else echo "CHANNEL OPEN = LISTED"; fi
