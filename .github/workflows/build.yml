@@ -65,13 +65,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="v1.0.13"
+          TAG="v1.0.14"
           # notes go through a file: no quoting traps with gh release create
           {
-            echo "SayLoad v1.0.13 (build 14). Instagram files are named with the account username and the media id instead of the numeric owner id."
+            echo "SayLoad v1.0.14 (build 15). The app now checks for a new version itself and installs it: when a newer release is out a bar appears above the screen, and update downloads the APK and opens the system installer (Android asks once to allow installs from SayLoad)."
             echo "The download sheet opens at once with the title already filled in and the formats arrive behind it, and more formats expands that same sheet to every format the link has instead of dropping out of it."
             echo "The batch sheet shows the real size next to every quality, worked out from the stream list, and the total for the selection before you start."
             echo "Search runs on YouTube's own endpoint: one request instead of 24, about a second instead of nine. Channel search is the same."
+            echo "Settings has an updates row with a check button and the current version, and a crash reports row that shows the saved report and sends it as text to whoever you pick (no server of ours is involved and nothing leaves the device by itself)."
+            echo "The batch size line no longer disappears before the sizes are counted."
             echo "Everything from v1.0.12 is here too: one share entry, home tab resets, multi-select with download, player on a media session with full screen, seek, speed, next and previous and remembered position, stream preview, image downloads with a viewer, queues that survive the six hour foreground limit with a wake lock, and the crash report with copy and share."
             echo "Signed with the same permanent key."
             echo ""
@@ -84,7 +86,7 @@ jobs:
               sleep 3
             fi
             if gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
-              --title "SayLoad v1.0.13 (build 14)" \
+              --title "SayLoad v1.0.14 (build 15)" \
               --notes-file notes.md \
               --target "$GITHUB_SHA" --latest; then
               echo "published"
