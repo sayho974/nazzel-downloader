@@ -86,7 +86,7 @@ jobs:
             if gh release create "$TAG" out/SayLoad.apk out/SayLoad-arm64.apk out/SayLoad-arm32.apk --repo "$GITHUB_REPOSITORY" \
               --title "SayLoad v1.0.13 (build 14)" \
               --notes-file notes.md \
-              --target "$GITHUB_SHA" --latest=false; then
+              --target "$GITHUB_SHA" --latest; then
               echo "published"
               exit 0
             fi
