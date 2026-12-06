@@ -155,6 +155,7 @@ private fun NazzelRoot(settings: Settings, startTab: String) {
     ) { padding ->
         androidx.compose.foundation.layout.Column(modifier = Modifier.padding(padding)) {
         com.sayho.sayload.ui.components.CrashBar()
+        com.sayho.sayload.ui.components.UpdateBanner()
         NavHost(
             navController = navController,
             startDestination = startTab,
