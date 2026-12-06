@@ -250,7 +250,7 @@ fun PlaylistScreen(viewModel: PlaylistViewModel = hiltViewModel()) {
                 val unknown = chosen.size - known.size
                 Text(
                     when {
-                        state.sizesTotal > state.sizesDone ->
+                        state.sizesTotal == 0 || state.sizesTotal > state.sizesDone ->
                             Tr.f("جارٍ حساب الحجم... %s من %s", state.sizesDone, state.sizesTotal)
                         known.isEmpty() -> Tr.t("الحجم غير معروف لهذه العناصر")
                         unknown > 0 ->
