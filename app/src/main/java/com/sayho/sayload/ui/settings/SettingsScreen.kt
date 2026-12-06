@@ -41,6 +41,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sayho.sayload.data.Settings
 import com.sayho.sayload.data.ThemeMode
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -301,6 +302,12 @@ fun SettingsScreen(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         ) { Text(Tr.t("استعادة الإعدادات الافتراضية")) }
 
+        GroupTitle(Tr.t("التحديثات"))
+        UpdateRow()
+
+        GroupTitle(Tr.t("تقرير الأعطال"))
+        CrashReportRow()
+
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
         Text(
             "SayLoad — الإصدار 1.0.0\nتطوير sayho974",
@@ -417,4 +424,73 @@ private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRan
         Slider(value = value, onValueChange = onChange, valueRange = range, steps = steps)
     }
     Spacer(Modifier.height(4.dp))
+}
+
+@Composable
+private fun UpdateRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(Tr.t("التحقق من التحديثات"), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                status ?: Tr.f("الإصدار الحالي %s", com.sayho.sayload.data.UpdateChecker.currentVersion(context)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        OutlinedButton(
+            enabled = !busy,
+            onClick = {
+                busy = true
+                status = Tr.t("جارٍ التحقق...")
+                scope.launch {
+                    val info = com.sayho.sayload.data.UpdateChecker.check(context, force = true)
+                    busy = false
+                    status = if (info != null) Tr.f("يتوفر إصدار %s", info.version) else Tr.t("أنت على أحدث إصدار")
+                }
+            }
+        ) { Text(Tr.t("تحقق")) }
+    }
+}
+
+@Composable
+private fun CrashReportRow() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var report by remember { mutableStateOf(com.sayho.sayload.data.CrashReporter.pending(context)) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text(Tr.t("تقرير الأعطال"), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (report != null) Tr.t("يوجد تقرير عطل محفوظ من آخر مرة. أرسله لنصلح المشكلة.") else Tr.t("لا يوجد تقرير عطل محفوظ."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (report != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    val text = report ?: return@OutlinedButton
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "SayLoad crash report")
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching {
+                        context.startActivity(android.content.Intent.createChooser(intent, Tr.t("إرسال التقرير")))
+                    }
+                }) { Text(Tr.t("إرسال التقرير")) }
+                OutlinedButton(onClick = {
+                    com.sayho.sayload.data.CrashReporter.clear(context)
+                    report = null
+                }) { Text(Tr.t("حذف")) }
+            }
+        }
+    }
 }
